@@ -457,7 +457,10 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
               </div>
             ) : !empty ? (
               <TemplateButtons
-                className="mb-3 justify-start"
+                // Phones: mid-conversation the cards took ~40% of the chat
+                // area and pushed answers out of view. They stay on the empty
+                // screen and on wider viewports.
+                className="mb-3 hidden justify-start sm:flex"
                 onPick={setActiveTemplate}
                 disabled={busy}
               />
