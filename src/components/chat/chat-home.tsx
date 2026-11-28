@@ -35,16 +35,19 @@ type Props = {
 };
 
 export function ChatHome({ isGuest, hasLeague, userName }: Props) {
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationId, setConversationIdState] = useState<string | null>(null);
+  // Handlers read the id here right after setting it (state lags a render).
+  const conversationIdRef = useRef<string | null>(null);
+  const setConversationId = useCallback((id: string | null) => {
+    conversationIdRef.current = id;
+    setConversationIdState(id);
+  }, []);
   const [railItems, setRailItems] = useState<ConversationItem[]>([]);
   const [railOpen, setRailOpen] = useState(false);
   const [activeTemplate, setActiveTemplate] = useState<ChatTemplateId | null>(
     null,
   );
   const [notice, setNotice] = useState<string | null>(null);
-  const [pendingTemplate, setPendingTemplate] =
-    useState<ChatTemplatePayload | null>(null);
-  const [pendingMentions, setPendingMentions] = useState<number[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const transport = useMemo(
@@ -56,9 +59,6 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
             ...body,
             id,
             messages,
-            conversationId,
-            templatePayload: pendingTemplate,
-            mentionEspnIds: pendingMentions,
           },
         }),
         fetch: async (input, init) => {
@@ -81,13 +81,16 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
           return res;
         },
       }),
-    [conversationId, pendingTemplate, pendingMentions],
+    [],
   );
 
   const { messages, setMessages, sendMessage, status, error, clearError } =
     useChat({
       transport,
-      id: conversationId ?? undefined,
+      // One chat instance for the page. Keying it by conversationId reset
+      // the chat mid-send when the first message created the conversation,
+      // so that first question and its answer vanished from the screen.
+      // Switching conversations swaps messages with setMessages instead.
       onError: (err) => {
         const msg = err.message || "Something went wrong.";
         // Prefer server notice JSON if present
@@ -111,8 +114,6 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
         }
       },
       onFinish: () => {
-        setPendingTemplate(null);
-        setPendingMentions([]);
       },
     });
 
@@ -187,7 +188,6 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
     setNotice(null);
     clearError();
     setActiveTemplate(null);
-    setPendingTemplate(null);
     setMessages([]);
     if (isGuest) {
       const id = newGuestConversationId();
@@ -274,7 +274,7 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
   }
 
   async function ensureConversation(): Promise<string | null> {
-    if (conversationId) return conversationId;
+    if (conversationIdRef.current) return conversationIdRef.current;
     if (isGuest) {
       const id = newGuestConversationId();
       setConversationId(id);
@@ -294,28 +294,32 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
   async function handleSend(text: string, mentionEspnIds: number[]) {
     setNotice(null);
     clearError();
-    await ensureConversation();
-    setPendingMentions(mentionEspnIds);
-    setPendingTemplate(null);
+    const id = await ensureConversation();
     setActiveTemplate(null);
-    await sendMessage({ text });
+    // Per-request body: this message's conversation and @ mentions, never a
+    // value left over from the previous render.
+    await sendMessage(
+      { text },
+      { body: { conversationId: id, templatePayload: null, mentionEspnIds } },
+    );
   }
 
   async function handleTemplateRun(payload: ChatTemplatePayload) {
     trackClientEvent("chat_template_used", { template: payload.type });
     setNotice(null);
     clearError();
-    await ensureConversation();
-    setPendingTemplate(payload);
+    const id = await ensureConversation();
     const ids =
       payload.type === "trade"
         ? [...payload.left, ...payload.right].map((p) => p.espnId)
         : payload.type === "who-to-start"
           ? payload.players.map((p) => p.espnId)
           : [payload.player.espnId];
-    setPendingMentions(ids);
     setActiveTemplate(null);
-    await sendMessage({ text: templateUserText(payload) });
+    await sendMessage(
+      { text: templateUserText(payload) },
+      { body: { conversationId: id, templatePayload: payload, mentionEspnIds: ids } },
+    );
   }
 
   const empty = messages.length === 0 && !activeTemplate;
