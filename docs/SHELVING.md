@@ -20,7 +20,7 @@ the site is **paused** and can be revived. This file is the checklist for doing 
 ## Shutdown checklist
 
 - [x] Vercel project paused (site down, nothing serves requests).
-- [ ] **Delete user data from the Neon database.** See "Deleting user data" below. Tick this when done.
+- [x] **Delete user data from the Neon database.** Done 2026-12-17 with the SQL in "Deleting user data" below; the owner confirmed the preview query then showed 0 rows in every user table.
 - [ ] Delete the AI Gateway API key made for the eval (Vercel → AI Gateway → API Keys), and the copy saved in the Claude environment's settings. Production chat does not use a key (it uses Vercel's automatic sign-in), so nothing to remove from the Vercel variables.
 - [ ] AI Gateway billing is **team-wide**, shared with the team's other projects. Check they don't need it before removing the card.
 - [ ] Optional: disable the project's Cron Jobs in the Vercel dashboard. While paused they call a blocked deployment and do nothing, but they stay scheduled.
