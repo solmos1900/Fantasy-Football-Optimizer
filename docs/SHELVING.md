@@ -27,28 +27,35 @@ the site is **paused** and can be revived. This file is the checklist for doing 
 
 ## Deleting user data
 
-`scripts/shelve-delete-user-data.ts` deletes every user's data and the copies of their
-league data, and keeps the public NFL data. It is a **dry run unless you pass `--yes`**.
-Vercel stores the database credentials write-only, so this has to be run from your
-own terminal with a connection string from the Neon console.
+Two equivalent ways to delete every user's data and the copies of their league data
+while keeping the public NFL data. Vercel stores the database credentials write-only,
+so both must be run by you, with access to the Neon database.
+
+**Option A: Neon SQL Editor (nothing to install).** Open the Neon console → your
+project → **SQL Editor**. Paste `scripts/shelve-delete-user-data.sql` one block at a
+time: run BLOCK 1 (a read-only preview; an `UNKNOWN TABLE` row means stop), then
+BLOCK 2 (the irreversible deletes, safe to re-run), then BLOCK 1 again (every row
+above the `KEPT` rows should be 0).
+
+**Option B: script from a checkout.** `scripts/shelve-delete-user-data.ts` does the
+same thing. It is a dry run unless you pass `--yes`, prints the database host first, and
+refuses to run if the schema has a table it doesn't know.
 
 ```bash
-# Neon console → your project → Connection Details → turn OFF "Pooled connection" → copy
+# Neon console → Connect → turn OFF "Connection pooling" → copy the string
 DATABASE_URL='postgresql://…' npx tsx scripts/shelve-delete-user-data.ts        # preview
 DATABASE_URL='postgresql://…' npx tsx scripts/shelve-delete-user-data.ts --yes  # delete
 ```
 
-It prints the database host and a count per table first. Check the host is the Neon
-one before using `--yes`. Deleted: accounts, sessions, saved leagues (including the
-encrypted ESPN cookies and cached league snapshots), chats, sign-in tokens, usage
-and analytics rows, ESPN league history, and league-scoped stat rows. Kept: `Player`,
-public `PlayerWeekStat`/`PlayerTrendSnapshot`, `DefenseWeekAllow`, `DataIssue`,
-`PlayerPoolSnapshot`. The script refuses to run if the schema has a table it doesn't
-know about, so new user data added later is never skipped silently.
+Deleted: accounts, sessions, saved leagues (including the encrypted ESPN cookies and
+cached league snapshots), chats, sign-in tokens, usage and analytics rows, ESPN league
+history, and league-scoped stat rows. Kept: `Player`, public
+`PlayerWeekStat`/`PlayerTrendSnapshot`, `DefenseWeekAllow`, `DataIssue`,
+`PlayerPoolSnapshot`.
 
-Tested only on a local Postgres with the same schema. If the database was set up
-with Neon Auth, also check its own `neon_auth` schema in the Neon console (this app
-signs users in with Auth.js, so it should be empty).
+Both were tested only on a local Postgres with the same schema. If the database was
+set up with Neon Auth, also check its own `neon_auth` schema in the Neon console (this
+app signs users in with Auth.js, so it should be empty).
 
 To wipe everything instead: delete the Neon project. A new database refills from the
 public feeds (see step 7 below); you lose only history.
