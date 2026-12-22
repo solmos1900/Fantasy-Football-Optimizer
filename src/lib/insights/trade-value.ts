@@ -24,12 +24,13 @@ import {
   trendLabelCopy,
 } from "@/lib/insights/trend-labels";
 import { formatPlayerLabel } from "@/lib/insights/player-label";
-import { pointsOrZero } from "@/lib/utils";
+import { knownProjection, pointsOrZero } from "@/lib/utils";
 import {
   DEFAULT_SCORING,
   scoringBoardLabel,
   type LeagueScoring,
 } from "@/lib/league/scoring";
+import { isNonStartStatus } from "@/lib/insights/availability";
 
 export const SKILL_POSITIONS: PlayerPosition[] = ["RB", "WR", "TE"];
 /** @deprecated Prefer SKILL_POSITIONS — kept as alias for call-site clarity. */
@@ -72,7 +73,7 @@ export const OUTRAGEOUS_VALUE_RATIO = 1.55;
 export type TrendLookup = Map<number, PlayerTrendView> | undefined;
 
 export function isHealthy(p: FantasyPlayer): boolean {
-  return !["OUT", "IR", "DOUBTFUL"].includes(p.injuryStatus);
+  return !isNonStartStatus(p.injuryStatus);
 }
 
 export function byProjectedDesc(a: FantasyPlayer, b: FantasyPlayer): number {
@@ -196,7 +197,7 @@ export function chipValue(
   if (trend) blended += trend.restOfSeasonAdj;
   // Teammate injury volume nudge (rule-based; never an LLM grade)
   if (opts.teammateInjuryDelta) blended += opts.teammateInjuryDelta;
-  if (["OUT", "IR", "DOUBTFUL"].includes(p.injuryStatus)) blended *= 0.15;
+  if (isNonStartStatus(p.injuryStatus)) blended *= 0.15;
 
   if (p.position === "QB") return blended * qbChipMultiplier(opts.scoring);
   if (p.position === "TE") {
@@ -304,7 +305,10 @@ export function needsPosition(
   if (sorted.length < need) return true;
   const floor = pos === "QB" ? 14 : pos === "TE" ? 7 : 9;
   const nth = sorted[need - 1];
-  return !nth || pointsOrZero(nth.projectedPoints) < floor;
+  if (!nth) return true;
+  // No projection yet is unknown, not a weak 0.0 starter — don't invent a need.
+  const nthProj = knownProjection(nth.projectedPoints);
+  return nthProj != null && nthProj < floor;
 }
 
 export function hasSurplus(
