@@ -52,8 +52,7 @@ export function PoolFreshnessBanner({
         >
           <p className="font-semibold">
             {freshness.dataIssueCount} data issue
-            {freshness.dataIssueCount === 1 ? "" : "s"} for players in this
-            search
+            {freshness.dataIssueCount === 1 ? "" : "s"}
           </p>
           <ul className="list-inside list-disc text-[13px] leading-snug">
             {(freshness.dataIssueNotices ?? []).slice(0, 5).map((n) => (
