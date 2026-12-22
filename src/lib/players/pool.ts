@@ -393,8 +393,7 @@ async function loadPlayersFromDb(options: {
         };
       })
       .filter((w) => w.points != null || w.projectedPoints != null)
-      .sort((a, b) => b.week - a.week)
-      .slice(0, 8);
+      .sort((a, b) => b.week - a.week);
 
     // Prefer players that have at least some signal.
     if (
@@ -729,8 +728,10 @@ export async function buildNoLeaguePlayerPool(options?: {
   try {
     const summary = await loadOpenDataIssueSummary({
       limit: 8,
-      // Banner only covers players actually in this picker pool
-      poolEspnIds: players.map((p) => p.espnId),
+      // Banner shows data-freshness problems only. Per-player team issues
+      // already appear as a chip on that player, so listing the whole pool's
+      // here put a red box on every visit before anyone searched.
+      poolEspnIds: [],
     });
     dataIssueNotices = summary.notices;
     dataIssueCount = summary.openCount;

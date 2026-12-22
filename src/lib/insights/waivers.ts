@@ -18,14 +18,12 @@ import type {
   FantasyPlayer,
   FantasyTeam,
   InsightRecommendation,
-  InjuryStatus,
   LeagueData,
   PlayerNewsItem,
   PlayerPosition,
 } from "@/lib/types";
 import { formatStatusCode, injuryIsPhrase, pointsOrZero } from "@/lib/utils";
-
-const ACTIONABLE: InjuryStatus[] = ["OUT", "DOUBTFUL", "IR"];
+import { isNonStartStatus } from "@/lib/insights/availability";
 
 /** Curated starter → backup names (lowercase). Prefer these over raw depth inference. */
 const KNOWN_BACKUPS: Record<string, string[]> = {
@@ -76,7 +74,7 @@ function collectInjured(
   const seen = new Set<number>();
 
   for (const p of allRostered(league)) {
-    if (!ACTIONABLE.includes(p.injuryStatus)) continue;
+    if (!isNonStartStatus(p.injuryStatus)) continue;
     if (seen.has(p.espnId)) continue;
     seen.add(p.espnId);
     out.push({
@@ -182,7 +180,7 @@ function dropCandidate(
     .filter((p) => !p.isStarter && p.slot !== "IR")
     .sort((a, b) => {
       const inj = (p: FantasyPlayer) =>
-        ACTIONABLE.includes(p.injuryStatus) || p.injuryStatus === "QUESTIONABLE"
+        isNonStartStatus(p.injuryStatus) || p.injuryStatus === "QUESTIONABLE"
           ? 0
           : 1;
       return (
