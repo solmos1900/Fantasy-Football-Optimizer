@@ -52,7 +52,13 @@ export type AppNavLeague = {
   isDemo: boolean;
 };
 
-export function AppNav({ league = null }: { league?: AppNavLeague | null }) {
+export function AppNav({
+  league = null,
+  chatEnabled = true,
+}: {
+  league?: AppNavLeague | null;
+  chatEnabled?: boolean;
+}) {
   const pathname = usePathname();
   const { data } = useSession();
   const [signingOut, startSignOut] = useTransition();
@@ -172,8 +178,15 @@ export function AppNav({ league = null }: { league?: AppNavLeague | null }) {
         data-testid="primary-nav"
         className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-emerald-950/12 bg-[color-mix(in_srgb,var(--surface)_90%,var(--kraft))]/95 shadow-[0_-8px_24px_-18px_rgba(27,48,34,0.35)] backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-6 px-1 pb-1.5 pt-1.5 sm:px-2 sm:pb-2">
-          {PRIMARY_TABS.map((tab) => {
+        <div
+          className={cn(
+            "mx-auto grid max-w-6xl px-1 pb-1.5 pt-1.5 sm:px-2 sm:pb-2",
+            chatEnabled ? "grid-cols-6" : "grid-cols-5",
+          )}
+        >
+          {PRIMARY_TABS.filter(
+            (tab) => chatEnabled || tab.href !== "/dashboard",
+          ).map((tab) => {
             const active = isTabActive(pathname, tab.href);
             const Icon = tab.icon;
             return (
@@ -195,7 +208,8 @@ export function AppNav({ league = null }: { league?: AppNavLeague | null }) {
                 <span
                   className={cn(
                     "flex h-7 w-7 items-center justify-center rounded-md transition-colors sm:h-8 sm:w-8",
-                    active && "bg-[#353535] text-emerald-950 ring-1 ring-emerald-950/20",
+                    active &&
+                      "bg-[#353535] text-emerald-950 ring-1 ring-emerald-950/20",
                   )}
                 >
                   <Icon
