@@ -27,16 +27,15 @@ import {
 import { sortByEspnRosterOrder } from "@/lib/roster-order";
 import { formatPlayerLabel } from "@/lib/insights/player-label";
 import { RosterStatusChips } from "@/components/roster-status-chips";
+import { SuggestionStatus } from "@/components/suggestion-status";
 import { Button } from "@/components/ui/button";
 import { PositionChip } from "@/components/position-chip";
 import { ToolPlayerCard } from "@/components/tool-player-card";
 import { WeekAxisLegend } from "@/components/insights/week-points-strip";
 import {
   preferredProj,
-  preferredProjOrNull,
   projectionCaption,
   missingValueReason,
-  hasTradeValueInputs,
   type ToolDisplayMeta,
 } from "@/lib/insights/tool-display";
 import { impactsForPlayer } from "@/lib/insights/teammate-injury";
@@ -47,6 +46,7 @@ import {
 } from "@/lib/insights/trade-eligibility";
 import { useIsClient } from "@/lib/use-client-state";
 import { trackClientEvent } from "@/lib/analytics/client";
+import { matchesPlayerQuery, playerMatchTier } from "@/lib/players/search";
 
 type TradeStep = "yours" | "theirs" | "results";
 type TradeMode = "team" | "free";
@@ -64,9 +64,9 @@ const STEPS: { id: TradeStep; label: string }[] = [
 ];
 
 /** Soft stamp variants — wash + border + tinted text. */
-/** Tab bar clearance: icon row (~3.75rem) + max(0.75rem, safe-area) + optional install banner. */
+/** Flush on the tab bar: clearance minus its 1.25rem breathing room + optional install banner. */
 const TAB_BAR_BOTTOM =
-  "bottom-[calc(3.75rem+max(0.75rem,env(safe-area-inset-bottom,0px))+var(--install-banner-offset,0px))]";
+  "bottom-[calc(var(--app-bottom-nav-clearance)-1.25rem+var(--install-banner-offset,0px))]";
 
 function sortRoster(roster: FantasyPlayer[]): FantasyPlayer[] {
   return sortByEspnRosterOrder(roster);
@@ -90,18 +90,6 @@ function playerNames(players: FantasyPlayer[]): string {
   return players
     .map((p) => formatPlayerLabel(p.name, p.nflTeam))
     .join(" + ");
-}
-
-function matchesPlayerQuery(player: FantasyPlayer, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return false;
-  const label = formatPlayerLabel(player.name, player.nflTeam).toLowerCase();
-  return (
-    label.includes(q) ||
-    player.name.toLowerCase().includes(q) ||
-    player.nflTeam.toLowerCase().includes(q) ||
-    player.position.toLowerCase().includes(q)
-  );
 }
 
 function PlayerPickRow({
@@ -211,6 +199,7 @@ function PlayerSearchPicker({
       .filter((p) => isTradeSelectablePlayer(p))
       .sort(
         (a, b) =>
+          (playerMatchTier(a, q) ?? 0) - (playerMatchTier(b, q) ?? 0) ||
           preferredProj(b, toolMeta) - preferredProj(a, toolMeta),
       )
       .slice(0, 8);
@@ -362,24 +351,12 @@ function PlayerSearchPicker({
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 type-caption text-[#C026FF]">
-                        {projectionCaption(player, toolMeta)}
+                      <div className="mt-0.5 type-caption text-emerald-950/50">
+                        {missingValueReason(player, toolMeta) ??
+                          `Trade value ${chipValueOrNull(player, { trends, scoring })?.toFixed(1) ?? "—"}`}
                       </div>
                     </div>
-                    <div className="text-right type-caption text-emerald-950/50">
-                      <div className="type-stat text-base leading-none text-emerald-950">
-                        {(() => {
-                          if (!hasTradeValueInputs(player, toolMeta)) {
-                            return "—";
-                          }
-                          const chip = chipValueOrNull(player, { trends, scoring });
-                          return chip == null ? "—" : chip.toFixed(1);
-                        })()}
-                      </div>
-                      <div>
-                        {missingValueReason(player, toolMeta) ?? "Trade value"}
-                      </div>
-                    </div>
+                    <SuggestionStatus player={player} toolMeta={toolMeta} />
                   </button>
                 </li>
               );
@@ -417,14 +394,14 @@ function StepRail({
           return (
             <li
               key={s.id}
-              className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2"
+              className="flex min-w-0 flex-auto items-center gap-1 sm:flex-1 sm:gap-2"
             >
               <button
                 type="button"
                 disabled={!canJump || isCurrent}
                 onClick={() => onJump(s.id)}
                 className={cn(
-                  "flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left transition",
+                  "flex min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 py-2 text-left transition sm:gap-2 sm:px-2.5",
                   isCurrent
                     ? "bg-emerald-950 text-emerald-50"
                     : isDone
@@ -450,7 +427,7 @@ function StepRail({
                     index + 1
                   )}
                 </span>
-                <span className="type-eyebrow truncate tracking-wider">
+                <span className="type-eyebrow truncate !tracking-normal sm:!tracking-wider">
                   {s.label}
                 </span>
               </button>

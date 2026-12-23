@@ -251,7 +251,7 @@ export function InstallAppExperience() {
           className={cn(
             "fixed inset-x-0 z-50 px-3 pt-2",
             aboveTabBar
-              ? "bottom-[calc(3.75rem+max(0.75rem,env(safe-area-inset-bottom,0px)))] pb-2"
+              ? "bottom-[calc(var(--app-bottom-nav-clearance))] pb-2"
               : "bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]",
           )}
           role="region"

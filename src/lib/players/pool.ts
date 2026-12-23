@@ -562,7 +562,7 @@ export async function buildNoLeaguePlayerPool(options?: {
         name: auth.name,
         position: pos,
         nflTeam: auth.nflTeam,
-        injuryStatus: "ACTIVE",
+        injuryStatus: auth.onReserve ? "OUT" : "ACTIVE",
         projectedPoints: 0,
         actualPoints: 0,
         percentOwned: 0,

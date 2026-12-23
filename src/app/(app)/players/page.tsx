@@ -1,35 +1,44 @@
 import { auth } from "@/lib/auth";
 import { getLeagueDataForUser } from "@/lib/league/service";
+import { getNoLeaguePlayerPool } from "@/lib/players/pool-snapshot";
 import { PlayersDirectory } from "@/components/players-directory";
-import { EmptyLeagueConnect } from "@/components/empty-league-connect";
+import { PoolFreshnessBanner } from "@/components/pool-freshness-banner";
+import type { LeagueData } from "@/lib/types";
 
 export default async function PlayersPage() {
   const session = await auth();
-  const league = session?.user?.id
+  const connected = session?.user?.id
     ? await getLeagueDataForUser(session.user.id)
     : null;
 
-  if (!league) {
-    return (
-      <EmptyLeagueConnect
-        title="Players"
-        message="Connect your ESPN or Sleeper league to search your league player pool with ownership and projections. Trade Analyzer still works without a league."
-      />
-    );
-  }
+  // No league: search the whole NFL pool (same one Trades uses), full PPR.
+  const pool = connected ? null : await getNoLeaguePlayerPool();
+  const league: LeagueData = connected ?? {
+    leagueId: "",
+    season: pool!.freshness.season,
+    name: "NFL players",
+    currentWeek: pool!.freshness.currentWeek,
+    scoringPeriodId: pool!.freshness.currentWeek,
+    isDemo: false,
+    teams: [],
+    matchups: [],
+    freeAgents: pool!.players,
+    lastSyncedAt: "",
+  };
 
   return (
     <div className="space-y-6">
       <div className="animate-fade-up">
         <h1 className="type-page text-emerald-950">Players</h1>
         <p className="type-body mt-2 text-emerald-950/60">
-          Owned players and free agents — projections, actuals, and
-          league-wide ownership when your host publishes it (ESPN does,
-          Sleeper doesn&apos;t).
+          {pool
+            ? "Every NFL player with projections and recent form, scored as full PPR. Connect a league to see who owns whom."
+            : "Owned players and free agents — projections, actuals, and league-wide ownership when your host publishes it (ESPN does, Sleeper doesn\u2019t)."}
         </p>
       </div>
+      {pool && <PoolFreshnessBanner freshness={pool.freshness} />}
       <div className="animate-fade-up-delay surface-card px-2 py-3 sm:px-3 sm:py-4">
-        <PlayersDirectory league={league} />
+        <PlayersDirectory league={league} noLeague={!connected} />
       </div>
     </div>
   );

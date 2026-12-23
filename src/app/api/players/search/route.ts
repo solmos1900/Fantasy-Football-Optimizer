@@ -2,14 +2,26 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { nflAbbrevVariants, normalizeNflAbbrev } from "@/lib/espn/pro-teams";
-import {
-  mentionSearchAnchor,
-  rankMentionHits,
-  type MentionPlayer,
-} from "@/lib/chat/mention-search";
+import { normalizeNflAbbrev } from "@/lib/espn/pro-teams";
+import { rankMentionHits, type MentionPlayer } from "@/lib/chat/mention-search";
 
 export const dynamic = "force-dynamic";
+
+const ROWS_TTL_MS = 5 * 60_000;
+let cachedRows: { at: number; rows: MentionPlayer[] } | null = null;
+
+async function loadSearchRows(): Promise<MentionPlayer[]> {
+  if (cachedRows && Date.now() - cachedRows.at < ROWS_TTL_MS) {
+    return cachedRows.rows;
+  }
+  const rows = await prisma.player.findMany({
+    where: { position: { in: ["QB", "RB", "WR", "TE"] } },
+    select: { espnId: true, name: true, position: true, nflTeam: true },
+    orderBy: { name: "asc" },
+  });
+  cachedRows = { at: Date.now(), rows };
+  return rows;
+}
 
 const querySchema = z.object({
   q: z.string().max(64).optional().default(""),
@@ -38,42 +50,9 @@ export async function GET(req: Request) {
   const { q, limit } = parsed.data;
   const trimmed = q.trim();
 
-  // Prefetch a bounded candidate set, then rank with normalised matching.
-  // The DB filter uses the query's longest word only, so "aj brown",
-  // "brown aj" and "ja'marr" still reach "A.J. Brown" / "Ja'Marr Chase"
-  // (a whole-string `contains` missed punctuation and word order).
-  let rows: MentionPlayer[];
-  const anchor = mentionSearchAnchor(trimmed);
-  if (anchor) {
-    rows = await prisma.player.findMany({
-      where: {
-        OR: [
-          { name: { contains: anchor, mode: "insensitive" } },
-          { nflTeam: { in: nflAbbrevVariants(anchor) } },
-        ],
-      },
-      select: {
-        espnId: true,
-        name: true,
-        position: true,
-        nflTeam: true,
-      },
-      take: 200,
-      orderBy: { name: "asc" },
-    });
-  } else {
-    rows = await prisma.player.findMany({
-      where: { position: { in: ["QB", "RB", "WR", "TE"] } },
-      select: {
-        espnId: true,
-        name: true,
-        position: true,
-        nflTeam: true,
-      },
-      take: 30,
-      orderBy: { name: "asc" },
-    });
-  }
+  // Typos ("wandale") cannot be found by a DB `contains`, so rank in memory
+  // over every skill-position player (a few thousand small rows, cached).
+  const rows = await loadSearchRows();
 
   const hits = rankMentionHits(rows, trimmed, limit);
   return NextResponse.json({

@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesPlayerQuery, playerMatchTier } from "@/lib/players/search";
 import { useMemo, useState } from "react";
 import type { FantasyPlayer, LeagueData } from "@/lib/types";
 import { PlayerRow } from "@/components/player-row";
@@ -12,7 +13,14 @@ import { leagueReportsOwnership } from "@/lib/league/team";
 
 const POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "D/ST"] as const;
 
-export function PlayersDirectory({ league }: { league: LeagueData }) {
+export function PlayersDirectory({
+  league,
+  noLeague = false,
+}: {
+  league: LeagueData;
+  /** No league connected: league is just the NFL pool, so hide ownership. */
+  noLeague?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [position, setPosition] = useState<string>("ALL");
   const [pool, setPool] = useState<"all" | "owned" | "free">("all");
@@ -36,24 +44,29 @@ export function PlayersDirectory({ league }: { league: LeagueData }) {
       if (!byId.has(p.espnId)) byId.set(p.espnId, p);
     }
     return Array.from(byId.values()).sort(
-      (a, b) => pointsOrZero(b.projectedPoints) - pointsOrZero(a.projectedPoints),
+      (a, b) =>
+        pointsOrZero(b.projectedPoints) - pointsOrZero(a.projectedPoints),
     );
   }, [league]);
+  const ranked = useMemo(
+    () =>
+      query.trim()
+        ? [...allPlayers].sort(
+            (a, b) =>
+              (playerMatchTier(a, query) ?? 9) -
+              (playerMatchTier(b, query) ?? 9),
+          )
+        : allPlayers,
+    [allPlayers, query],
+  );
 
-  const filtered = allPlayers.filter((p) => {
+  const filtered = ranked.filter((p) => {
     if (position !== "ALL" && p.position !== position) return false;
     const owned = ownership.has(p.espnId);
     if (pool === "owned" && !owned) return false;
     if (pool === "free" && owned) return false;
     if (query) {
-      const q = query.toLowerCase();
-      if (
-        !p.name.toLowerCase().includes(q) &&
-        !p.nflTeam.toLowerCase().includes(q) &&
-        !p.position.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
+      if (!matchesPlayerQuery(p, query)) return false;
     }
     return true;
   });
@@ -64,7 +77,9 @@ export function PlayersDirectory({ league }: { league: LeagueData }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="block flex-1 text-sm">
-          <span className="mb-1.5 block font-medium text-emerald-950">Search</span>
+          <span className="mb-1.5 block font-medium text-emerald-950">
+            Search
+          </span>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -72,18 +87,22 @@ export function PlayersDirectory({ league }: { league: LeagueData }) {
             className="field-input"
           />
         </label>
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium text-emerald-950">Pool</span>
-          <select
-            value={pool}
-            onChange={(e) => setPool(e.target.value as typeof pool)}
-            className="field-input"
-          >
-            <option value="all">All</option>
-            <option value="owned">Owned</option>
-            <option value="free">Free agents</option>
-          </select>
-        </label>
+        {!noLeague && (
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-emerald-950">
+              Pool
+            </span>
+            <select
+              value={pool}
+              onChange={(e) => setPool(e.target.value as typeof pool)}
+              className="field-input"
+            >
+              <option value="all">All</option>
+              <option value="owned">Owned</option>
+              <option value="free">Free agents</option>
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="flex gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -112,7 +131,10 @@ export function PlayersDirectory({ league }: { league: LeagueData }) {
               type="button"
               onClick={() => setPosition(pos)}
               className={cn(
-                positionChipClassName(pos, "h-auto min-w-0 px-2.5 py-1.5 text-[11px] transition"),
+                positionChipClassName(
+                  pos,
+                  "h-auto min-w-0 px-2.5 py-1.5 text-[11px] transition",
+                ),
                 !active && "opacity-55 hover:opacity-90",
                 active && "ring-1 ring-emerald-950/35",
               )}
@@ -132,9 +154,11 @@ export function PlayersDirectory({ league }: { league: LeagueData }) {
             <PlayerRow
               player={p}
               showSlotBadge={false}
-              showOwnership={leagueReportsOwnership(league)}
+              showOwnership={!noLeague && leagueReportsOwnership(league)}
               preferProjected
-              ownerLabel={ownership.get(p.espnId) ?? "FA"}
+              ownerLabel={
+                noLeague ? undefined : (ownership.get(p.espnId) ?? "FA")
+              }
               rank={i + 1}
               weekLabel={weekLabel}
             />

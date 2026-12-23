@@ -68,7 +68,7 @@ export function ConnectGuide({ open, onDismiss }: Props) {
             Connect your league
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-white/60">
-            Unlock your roster, matchups and league-aware chat.
+            Unlock your roster, matchups and league-wide insights.
           </p>
 
           {videoUrl ? (
