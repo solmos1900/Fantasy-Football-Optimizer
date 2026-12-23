@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { auth } from "@/lib/auth";
 import { AppNav } from "@/components/app-nav";
+import { chatDisabled } from "@/lib/chat/config";
 import { ConnectGuideHost } from "@/components/onboarding/connect-guide-host";
 import { getUserLeagueConnection } from "@/lib/league/service";
 import {
@@ -43,7 +44,7 @@ export default async function AppLayout({
 
   return (
     <div className="flex min-h-dvh flex-col bg-transparent">
-      <AppNav league={league} />
+      <AppNav league={league} chatEnabled={!chatDisabled()} />
       {/*
         Bottom padding clears the fixed primary tab bar (incl. safe-area).
         Chat home sizes itself to the remaining viewport so its composer
