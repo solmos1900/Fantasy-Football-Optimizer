@@ -4,7 +4,7 @@ A fantasy football helper you can install like an app on your phone. Connect you
 
 Add it to your Home Screen on iPhone (Safari → Share → Add to Home Screen) for a full-screen shortcut.
 
-**Live:** [fantasyfootballoptimizer-kappa.vercel.app](https://fantasyfootballoptimizer-kappa.vercel.app)  
+**Live:** [gridironiq-fantasy.vercel.app](https://gridironiq-fantasy.vercel.app)  
 **Stack:** Next.js App Router, TypeScript, Tailwind CSS, Auth.js (NextAuth v5), Prisma + PostgreSQL (Neon on Vercel).
 
 UI lock: Retro Draft Board + Helmet Orbit icon on solid dark charcoal (`#1c1c1c`).
