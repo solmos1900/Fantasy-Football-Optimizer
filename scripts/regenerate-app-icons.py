@@ -90,11 +90,12 @@ def save_png(im: Image.Image, path: Path) -> None:
 def save_ico(src: Image.Image, path: Path) -> None:
     icons = [src.resize(s, Image.Resampling.LANCZOS) for s in ((16, 16), (32, 32), (48, 48))]
     path.parent.mkdir(parents=True, exist_ok=True)
-    icons[0].save(
+    # Pillow drops ICO sizes larger than the base image, so save from the largest.
+    icons[-1].save(
         path,
         format="ICO",
         sizes=[(i.width, i.height) for i in icons],
-        append_images=icons[1:],
+        append_images=icons[:-1],
     )
     print(f"wrote {path.relative_to(ROOT)} (ico)")
 
@@ -178,9 +179,9 @@ def main() -> None:
     save_png(resize_square(light, 192), ICONS / "icon-192-light.png")
     save_png(resize_square(light, 32), ICONS / "icon-32-light.png")
 
-    save_ico(icon_32, ROOT / "public" / "favicon.ico")
-    save_ico(icon_32, ICONS / "favicon.ico")
-    save_ico(icon_32, ROOT / "src" / "app" / "favicon.ico")
+    save_ico(dark, ROOT / "public" / "favicon.ico")
+    save_ico(dark, ICONS / "favicon.ico")
+    save_ico(dark, ROOT / "src" / "app" / "favicon.ico")
 
     for path in (
         ICONS / "icon-512.png",

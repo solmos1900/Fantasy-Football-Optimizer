@@ -1,6 +1,6 @@
 # Gridiron IQ — PPR Fantasy Intelligence Research Brief
 
-**Product:** Gridiron IQ ([fantasyfootballoptimizer-kappa.vercel.app](https://fantasyfootballoptimizer-kappa.vercel.app))  
+**Product:** Gridiron IQ ([gridironiq-fantasy.vercel.app](https://gridironiq-fantasy.vercel.app))  
 **Repo:** [solmos1900/Fantasy-Football-Optimizer](https://github.com/solmos1900/Fantasy-Football-Optimizer)  
 **Date:** 2026-09-22 (America/Phoenix)  
 **Scope:** Full-PPR default for ESPN-synced 1QB leagues; Insights (start/sit, mutual trades, waiver shark, player drill-downs) on Neon/Prisma  
@@ -344,7 +344,7 @@ From PPR Fantasy Intelligence skill + community failure modes — **avoid**:
 
 ### Product / skill context
 
-- Gridiron IQ live app: https://fantasyfootballoptimizer-kappa.vercel.app  
+- Gridiron IQ live app: https://gridironiq-fantasy.vercel.app  
 - Repo: https://github.com/solmos1900/Fantasy-Football-Optimizer  
 - App README (ESPN sync, Insights, trade rules): https://github.com/solmos1900/Fantasy-Football-Optimizer/blob/main/README.md  
 - Prisma schema (current Neon models): https://github.com/solmos1900/Fantasy-Football-Optimizer/blob/main/prisma/schema.prisma  

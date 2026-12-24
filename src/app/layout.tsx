@@ -19,7 +19,7 @@ const body = Plus_Jakarta_Sans({
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL ??
   process.env.AUTH_URL ??
-  "https://fantasyfootballoptimizer-kappa.vercel.app";
+  "https://gridironiq-fantasy.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
