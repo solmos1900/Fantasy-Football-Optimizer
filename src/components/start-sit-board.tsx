@@ -697,7 +697,7 @@ function RecommendationBar({
   return (
     <div
       className={cn(
-        "sticky bottom-[calc(3.75rem+max(0.75rem,env(safe-area-inset-bottom,0px))+var(--install-banner-offset,0px))] z-20",
+        "sticky bottom-[calc(var(--app-bottom-nav-clearance)+var(--install-banner-offset,0px))] z-20",
         "rounded-2xl border border-orange-600/40 bg-[color-mix(in_srgb,#1a0820_75%,var(--surface))] p-3 shadow-lg backdrop-blur-md",
       )}
     >

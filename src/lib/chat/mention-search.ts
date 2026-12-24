@@ -7,6 +7,7 @@
  */
 
 import { formatPlayerLabel } from "@/lib/insights/player-label";
+import { normalizeSearchText, playerMatchTier } from "@/lib/players/search";
 
 export type MentionPlayer = {
   /** Stable ESPN id — chips carry this so the server never guesses from text. */
@@ -20,18 +21,7 @@ export type MentionHit = MentionPlayer & {
   label: string;
 };
 
-/** Strip punctuation / normalize for fuzzy includes (keeps letters & digits). */
-export function normalizeSearchText(raw: string): string {
-  return (raw ?? "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[''`.]/g, "")
-    .replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/\s+/g, " ");
-}
+export { normalizeSearchText } from "@/lib/players/search";
 
 /** Longest @-query we still treat as a live search (stops runaway popups). */
 const MAX_MENTION_QUERY_CHARS = 40;
@@ -91,15 +81,8 @@ export function matchesMentionQuery(
   player: MentionPlayer,
   rawQuery: string,
 ): boolean {
-  const q = normalizeSearchText(rawQuery);
-  if (!q) return true;
-  const label = formatPlayerLabel(player.name, player.nflTeam);
-  const hay = normalizeSearchText(
-    [label, player.name, player.nflTeam ?? "", player.position].join(" "),
-  );
-  // All query tokens must appear (order-independent) for multi-word names.
-  const tokens = q.split(" ").filter(Boolean);
-  return tokens.every((t) => hay.includes(t));
+  if (!normalizeSearchText(rawQuery)) return true;
+  return playerMatchTier(player, rawQuery) !== null;
 }
 
 export function rankMentionHits(
@@ -115,6 +98,8 @@ export function rankMentionHits(
     hits.push({ ...p, label });
   }
   hits.sort((a, b) => {
+    const tier = (playerMatchTier(a, rawQuery) ?? 0) - (playerMatchTier(b, rawQuery) ?? 0);
+    if (tier !== 0) return tier;
     const an = normalizeSearchText(a.name);
     const bn = normalizeSearchText(b.name);
     // Prefer prefix matches on full name, then shorter names, then alpha.

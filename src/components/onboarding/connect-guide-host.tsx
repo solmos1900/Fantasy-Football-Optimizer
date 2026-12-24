@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ConnectGuide } from "@/components/onboarding/connect-guide";
 import {
@@ -15,9 +16,14 @@ import { useIsClient } from "@/lib/use-client-state";
  * Never shown when a league is already connected (e.g. a returning user on a
  * new device, where the "seen" flag is not in storage).
  */
-export function ConnectGuideHost({ hasLeague = false }: { hasLeague?: boolean }) {
+export function ConnectGuideHost({
+  hasLeague = false,
+}: {
+  hasLeague?: boolean;
+}) {
   const { data: session, status } = useSession();
   const isClient = useIsClient();
+  const pathname = usePathname();
   const [dismissed, setDismissed] = useState(false);
 
   // Storage is read during render only after hydration (isClient), so SSR and
@@ -25,6 +31,8 @@ export function ConnectGuideHost({ hasLeague = false }: { hasLeague?: boolean })
   const open =
     isClient &&
     !hasLeague &&
+    // The connect page already is the guide; don't stack the dialog on it.
+    !pathname.startsWith("/connect") &&
     !dismissed &&
     status === "authenticated" &&
     Boolean(session?.user?.id) &&

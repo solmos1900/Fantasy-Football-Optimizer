@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   Home,
   Lightbulb,
+  Lock,
   Shirt,
   Trophy,
   Users,
@@ -24,21 +25,36 @@ const PRIMARY_TABS: {
   label: string;
   shortLabel: string;
   icon: TabIcon;
+  /** Greyed with a lock until a league is connected. */
+  needsLeague?: boolean;
 }[] = [
   { href: "/dashboard", label: "Home", shortLabel: "Home", icon: Home },
-  { href: "/team", label: "My Team", shortLabel: "Team", icon: Shirt },
-  { href: "/league", label: "League", shortLabel: "League", icon: Trophy },
+  {
+    href: "/team",
+    label: "My Team",
+    shortLabel: "Team",
+    icon: Shirt,
+    needsLeague: true,
+  },
+  {
+    href: "/league",
+    label: "League",
+    shortLabel: "League",
+    icon: Trophy,
+    needsLeague: true,
+  },
   { href: "/players", label: "Players", shortLabel: "Players", icon: Users },
   {
     href: "/insights",
     label: "Insights",
     shortLabel: "Insights",
     icon: Lightbulb,
+    needsLeague: true,
   },
   {
     href: "/trades",
-    label: "Trades",
-    shortLabel: "Trades",
+    label: "Trade & Start Tools",
+    shortLabel: "Tools",
     icon: ArrowLeftRight,
   },
 ];
@@ -52,13 +68,7 @@ export type AppNavLeague = {
   isDemo: boolean;
 };
 
-export function AppNav({
-  league = null,
-  chatEnabled = true,
-}: {
-  league?: AppNavLeague | null;
-  chatEnabled?: boolean;
-}) {
+export function AppNav({ league = null }: { league?: AppNavLeague | null }) {
   const pathname = usePathname();
   const { data } = useSession();
   const [signingOut, startSignOut] = useTransition();
@@ -178,36 +188,39 @@ export function AppNav({
         data-testid="primary-nav"
         className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-emerald-950/12 bg-[color-mix(in_srgb,var(--surface)_90%,var(--kraft))]/95 shadow-[0_-8px_24px_-18px_rgba(27,48,34,0.35)] backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
       >
-        <div
-          className={cn(
-            "mx-auto grid max-w-6xl px-1 pb-1.5 pt-1.5 sm:px-2 sm:pb-2",
-            chatEnabled ? "grid-cols-6" : "grid-cols-5",
-          )}
-        >
-          {PRIMARY_TABS.filter(
-            (tab) => chatEnabled || tab.href !== "/dashboard",
-          ).map((tab) => {
+        <div className="mx-auto grid max-w-6xl grid-cols-6 px-1 pb-1.5 pt-1.5 sm:px-2 sm:pb-2">
+          {PRIMARY_TABS.map((tab) => {
             const active = isTabActive(pathname, tab.href);
             const Icon = tab.icon;
+            const locked = Boolean(tab.needsLeague && !league);
             return (
               <PendingLink
                 key={tab.href}
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                aria-label={tab.label}
-                title={tab.label}
+                aria-label={
+                  locked
+                    ? `${tab.label} (connect a league to unlock)`
+                    : tab.label
+                }
+                title={
+                  locked
+                    ? `${tab.label} — connect a league to unlock`
+                    : tab.label
+                }
                 className={cn(
                   "flex min-h-12 items-stretch justify-center rounded-lg px-0.5 py-1 transition-colors sm:min-h-[3.25rem] sm:px-1",
                   active
                     ? "text-emerald-950"
                     : "text-emerald-950/45 hover:text-emerald-950/75",
+                  locked && !active && "opacity-60",
                 )}
                 contentClassName="relative flex w-full flex-col items-center justify-end gap-0.5 pb-0.5"
                 pendingHintClassName="absolute -right-0.5 top-0 h-2.5 w-2.5"
               >
                 <span
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-md transition-colors sm:h-8 sm:w-8",
+                    "relative flex h-7 w-7 items-center justify-center rounded-md transition-colors sm:h-8 sm:w-8",
                     active &&
                       "bg-[#353535] text-emerald-950 ring-1 ring-emerald-950/20",
                   )}
@@ -217,6 +230,12 @@ export function AppNav({
                     strokeWidth={active ? 2.25 : 1.75}
                     aria-hidden
                   />
+                  {locked && (
+                    <Lock
+                      className="absolute -right-1 top-0 h-2.5 w-2.5 text-orange-600"
+                      aria-hidden
+                    />
+                  )}
                 </span>
                 {/*
                   leading-tight (not leading-none) + no overflow:hidden so

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cn, formatStatusCode, statusColor, pointsOrZero } from "@/lib/utils";
+import { cn, pointsOrZero } from "@/lib/utils";
 import type {
   FantasyPlayer,
   FantasyTeam,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/insights/who-to-start";
 import { formatPlayerLabel } from "@/lib/insights/player-label";
 import { RosterStatusChips } from "@/components/roster-status-chips";
+import { SuggestionStatus } from "@/components/suggestion-status";
 import { Button } from "@/components/ui/button";
 import { PositionChip } from "@/components/position-chip";
 import { ToolPlayerCard } from "@/components/tool-player-card";
@@ -30,9 +31,9 @@ import {
 import {
   preferredProj,
   preferredProjOrNull,
-  projectionCaption,
 } from "@/lib/insights/tool-display";
 import { trackClientEvent } from "@/lib/analytics/client";
+import { matchesPlayerQuery, playerMatchTier } from "@/lib/players/search";
 
 export type TrendsProp =
   | Map<number, PlayerTrendView>
@@ -47,18 +48,6 @@ const VERDICT_STYLE: Record<WhoToStartVerdict, string> = {
   lean_b: "stamp-warning",
   toss_up: "stamp-sit",
 };
-
-function matchesPlayerQuery(player: FantasyPlayer, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return false;
-  const label = formatPlayerLabel(player.name, player.nflTeam).toLowerCase();
-  return (
-    label.includes(q) ||
-    player.name.toLowerCase().includes(q) ||
-    player.nflTeam.toLowerCase().includes(q) ||
-    player.position.toLowerCase().includes(q)
-  );
-}
 
 function SinglePlayerSearch({
   label,
@@ -96,6 +85,7 @@ function SinglePlayerSearch({
       .filter((p) => matchesPlayerQuery(p, q))
       .sort(
         (a, b) =>
+          (playerMatchTier(a, q) ?? 0) - (playerMatchTier(b, q) ?? 0) ||
           preferredProj(b, toolMeta) - preferredProj(a, toolMeta),
       )
       .slice(0, 8);
@@ -225,21 +215,9 @@ function SinglePlayerSearch({
                           </span>
                             <PositionChip position={player.position} />
                             <RosterStatusChips player={player} />
-                            {player.injuryStatus !== "ACTIVE" && (
-                              <span
-                                className={cn(
-                                  "rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase",
-                                  statusColor(player.injuryStatus),
-                                )}
-                              >
-                                {formatStatusCode(player.injuryStatus)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 type-caption text-[#C026FF]">
-                            {projectionCaption(player, toolMeta)}
                           </div>
                         </div>
+                        <SuggestionStatus player={player} toolMeta={toolMeta} />
                       </button>
                     </li>
                   ))

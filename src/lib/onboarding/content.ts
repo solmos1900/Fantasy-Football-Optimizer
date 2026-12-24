@@ -27,7 +27,7 @@ export const CONNECT_GUIDE_OPTIONS: ConnectGuideOption[] = [
 ];
 
 export const NO_LEAGUE_NOTE =
-  "No league? Trade Analyzer, Who to Start and chat already work on every NFL player.";
+  "No league? Trade Analyzer and Who to Start already work on every NFL player.";
 
 /** Connect-form field labels the cookie help refers to. */
 export const ESPN_COOKIE_FIELD_LABELS = [

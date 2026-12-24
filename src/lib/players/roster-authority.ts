@@ -43,6 +43,8 @@ export type AuthoritativeRosterEntry = {
   gsisId: string | null;
   /** Eligible for Trade / Who-to-Start pickers. */
   pickerEligible: boolean;
+  /** Eligible only because he is on a club's reserve list: cannot play. */
+  onReserve?: boolean;
   /** Why excluded from pickers (when pickerEligible is false). */
   excludeReason: string | null;
   sleeperTeam: string | null;
@@ -121,6 +123,29 @@ type ResolveResult = {
   staleSleeper: boolean;
   reserveLeftSquad: boolean;
 };
+
+const RESERVE_STATUS_RE = /^(IR|RES|PUP|NFI|SUS|INJURED RESERVE)$/i;
+
+/**
+ * Sleeper marks injured-reserve stars "Inactive", which used to drop them from
+ * every search. If nflverse still has them on a club's roster and the status is
+ * a reserve one, keep them: advice treats IR/PUP/etc. as unavailable anyway.
+ * Retired / cut / unsigned players stay out (nflverse says not on club).
+ */
+export function isPickerEligible(o: {
+  sleeperOk: boolean;
+  weeklyOk: boolean;
+  sleeperActive: boolean;
+  weeklyStatus?: string | null;
+  injuryStatus?: string | null;
+}): boolean {
+  if (o.sleeperOk) return true;
+  if (!o.weeklyOk) return false;
+  const onReserve =
+    RESERVE_STATUS_RE.test((o.weeklyStatus ?? "").trim()) ||
+    RESERVE_STATUS_RE.test((o.injuryStatus ?? "").trim());
+  return o.sleeperActive || onReserve;
+}
 
 function sleeperDidNotReport(sleeper: SleeperRosterPlayer | null): boolean {
   const inj = (sleeper?.injuryStatus ?? "").trim().toUpperCase();
@@ -458,7 +483,13 @@ export async function buildAuthoritativeRosterMap(options?: {
         wk != null &&
         isPickerClubStatus(wk.status) &&
         cleanTeam(wk.team) != null;
-      pickerEligible = sleeperOk || (weeklyOk && sl.active !== false);
+      pickerEligible = isPickerEligible({
+        sleeperOk,
+        weeklyOk,
+        sleeperActive: sl.active,
+        weeklyStatus: wk?.status,
+        injuryStatus: sl.injuryStatus,
+      });
       if (!pickerEligible) {
         excludeReason = !sl.active
           ? `Inactive on Sleeper (${sl.status})`
@@ -488,6 +519,7 @@ export async function buildAuthoritativeRosterMap(options?: {
       sleeperTeam: resolved.sleeperTeam,
       nflverseTeam: resolved.nflverseTeam,
       teamMismatch: resolved.teamMismatch,
+      onReserve: pickerEligible && !sl.active,
       evidence: resolved.evidence,
       pendingSameDay: resolved.pendingSameDay,
       singleSourceTeam: resolved.singleSourceTeam,
@@ -590,6 +622,7 @@ export function applyRosterAuthorityToPool<
     practiceSquad?: boolean;
     singleSourceTeam?: boolean;
     reserveLeftSquad?: boolean;
+    injuryStatus?: string;
   },
 >(
   players: T[],
@@ -636,6 +669,10 @@ export function applyRosterAuthorityToPool<
       practiceSquad: auth.practiceSquad,
       singleSourceTeam: auth.singleSourceTeam,
       reserveLeftSquad: false,
+      // ESPN/Sleeper reports applied later can only make this more serious.
+      ...(auth.onReserve && p.injuryStatus === "ACTIVE"
+        ? { injuryStatus: "OUT" }
+        : {}),
     });
   }
   return { players: out, excluded, teamCorrections };
