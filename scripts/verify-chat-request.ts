@@ -5,6 +5,7 @@
  * Run: npm run verify:chat-request
  */
 
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chatRequestSchema, GUEST_CONVERSATION_ID_RE } from "../src/lib/chat/request";
 import { newGuestConversationId } from "../src/lib/chat/guest-store";
@@ -30,3 +31,11 @@ assert.ok(!ok("x".repeat(200)));
 assert.ok(!ok(42));
 
 console.log("verify:chat-request OK");
+
+// #268: per-send values travel with the send, and the Chat is never re-keyed
+// mid-question (a changing `id` made useChat drop the first question).
+{
+  const src = readFileSync("src/components/chat/chat-home.tsx", "utf8");
+  assert.match(src, /body: \{ conversationId: id, templatePayload, mentionEspnIds \}/);
+  assert.doesNotMatch(src, /id: conversationId/);
+}
