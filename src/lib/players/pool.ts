@@ -93,6 +93,9 @@ export type PlayerPoolBundle = {
   teammateInjury?: SerializedTeammateInjuryIndex;
 };
 
+/** Start of the pool warning when injury feeds were down on the last build. */
+export const INJURY_REFRESH_FAILED = "Injury status refresh failed";
+
 export function minutesAgoLabel(iso: string | null): string | null {
   if (!iso) return null;
   const ms = Date.now() - Date.parse(iso);
@@ -660,7 +663,7 @@ export async function buildNoLeaguePlayerPool(options?: {
     const message = err instanceof Error ? err.message : String(err);
     warning = [
       warning,
-      `Injury status refresh failed (${message}). Card statuses may be incomplete.`,
+      `${INJURY_REFRESH_FAILED} (${message}). Card statuses may be incomplete.`,
     ]
       .filter(Boolean)
       .join(" ");

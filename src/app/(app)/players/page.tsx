@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { getLeagueDataForUser } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
 import { getNoLeaguePlayerPool } from "@/lib/players/pool-snapshot";
 import { PlayersDirectory } from "@/components/players-directory";
 import { PoolFreshnessBanner } from "@/components/pool-freshness-banner";
@@ -7,9 +7,10 @@ import type { LeagueData } from "@/lib/types";
 
 export default async function PlayersPage() {
   const session = await auth();
-  const connected = session?.user?.id
-    ? await getLeagueDataForUser(session.user.id)
+  const fresh = session?.user?.id
+    ? await getFreshLeagueForUser(session.user.id)
     : null;
+  const connected = fresh?.league ?? null;
 
   // No league: search the whole NFL pool (same one Trades uses), full PPR.
   const pool = connected ? null : await getNoLeaguePlayerPool();
@@ -36,7 +37,7 @@ export default async function PlayersPage() {
             : "Owned players and free agents — projections, actuals, and league-wide ownership when your host publishes it (ESPN does, Sleeper doesn\u2019t)."}
         </p>
       </div>
-      {pool && <PoolFreshnessBanner freshness={pool.freshness} />}
+      <PoolFreshnessBanner freshness={(fresh ?? pool!).freshness} />
       <div className="animate-fade-up-delay surface-card px-2 py-3 sm:px-3 sm:py-4">
         <PlayersDirectory league={league} noLeague={!connected} />
       </div>

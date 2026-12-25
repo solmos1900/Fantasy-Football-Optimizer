@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { getLeagueDataForUser } from "@/lib/league/service";
+import { leagueStaleWarning } from "@/lib/league/fresh-league";
 import { SyncButton } from "@/components/sync-button";
 import { EmptyLeagueConnect } from "@/components/empty-league-connect";
 import { PendingLink } from "@/components/pending-link";
@@ -22,6 +23,8 @@ export default async function LeaguePage() {
     );
   }
 
+  const staleWarning = leagueStaleWarning(league.lastSyncedAt);
+
   return (
     <div className="space-y-8 sm:space-y-10">
       <div className="animate-fade-up flex flex-wrap items-end justify-between gap-4">
@@ -41,6 +44,14 @@ export default async function LeaguePage() {
         </div>
         <SyncButton />
       </div>
+      {staleWarning && (
+        <p
+          role="status"
+          className="rounded-xl border border-orange-600/30 bg-orange-50/40 px-3 py-2 text-sm text-orange-800"
+        >
+          {staleWarning}
+        </p>
+      )}
 
       <section className="animate-fade-up-delay surface-card p-3 sm:p-4">
         <h2 className="type-section mb-1 px-1 text-emerald-950 sm:px-1.5">

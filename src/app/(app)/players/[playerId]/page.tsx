@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { getLeagueDataForUser } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
 import {
   buildPlayerDetailInsight,
   findPlayerInLeague,
@@ -9,7 +9,6 @@ import {
   computeTrendsFromLeague,
   enrichPlayersWithSnapshots,
   loadTrendMap,
-  refreshProjectionTrends,
 } from "@/lib/insights/trends";
 import {
   fetchEspnPlayerNews,
@@ -17,6 +16,7 @@ import {
 } from "@/lib/espn/news";
 import { EmptyLeagueConnect } from "@/components/empty-league-connect";
 import { PlayerDetailSheet } from "@/components/player-detail-sheet";
+import { formatPoolFreshnessLabel } from "@/lib/players/pool";
 import { leagueScoring } from "@/lib/league/scoring";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +28,12 @@ export default async function PlayerDetailPage({
 }) {
   const { playerId } = await params;
   const session = await auth();
-  const rawLeague = session?.user?.id
-    ? await getLeagueDataForUser(session.user.id)
+  const fresh = session?.user?.id
+    ? await getFreshLeagueForUser(session.user.id)
     : null;
+  const rawLeague = fresh?.league ?? null;
 
-  if (!rawLeague) {
+  if (!fresh || !rawLeague) {
     return (
       <EmptyLeagueConnect
         title="Player"
@@ -41,11 +42,8 @@ export default async function PlayerDetailPage({
     );
   }
 
-  try {
-    await refreshProjectionTrends(rawLeague);
-  } catch {
-    // best-effort
-  }
+  // Trends are stored when the league syncs. Re-writing them here would save
+  // borrowed pool numbers as if they were this league's own.
   let trendMap = await loadTrendMap(rawLeague);
   if (trendMap.size === 0) {
     trendMap = computeTrendsFromLeague(rawLeague);
@@ -80,6 +78,8 @@ export default async function PlayerDetailPage({
       trend={playerTrend}
       news={news}
       scoringLabel={leagueScoring(league).label}
+      freshnessLabel={formatPoolFreshnessLabel(fresh.freshness)}
+      staleWarning={fresh.freshness.warning}
     />
   );
 }

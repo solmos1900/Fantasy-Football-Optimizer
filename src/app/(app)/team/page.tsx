@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { auth } from "@/lib/auth";
-import { getLeagueDataForUser, resolveUserTeam } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
+import { resolveUserTeam } from "@/lib/league/service";
 import { EmptyRosterSlot, PlayerRow } from "@/components/player-row";
+import { LeagueStaleNotice } from "@/components/league-stale-notice";
 import { EmptyLeagueConnect } from "@/components/empty-league-connect";
 import { SelectTeamPrompt } from "@/components/select-team-prompt";
 import { sortByEspnRosterOrder } from "@/lib/roster-order";
@@ -9,11 +11,11 @@ import { sumKnownPoints } from "@/lib/utils";
 
 export default async function TeamPage() {
   const session = await auth();
-  const league = session?.user?.id
-    ? await getLeagueDataForUser(session.user.id)
+  const fresh = session?.user?.id
+    ? await getFreshLeagueForUser(session.user.id)
     : null;
 
-  if (!league) {
+  if (!fresh) {
     return (
       <EmptyLeagueConnect
         title="My Team"
@@ -22,6 +24,7 @@ export default async function TeamPage() {
     );
   }
 
+  const { league } = fresh;
   const team = resolveUserTeam(league);
 
   if (!team) {
@@ -40,6 +43,7 @@ export default async function TeamPage() {
 
   return (
     <div className="space-y-6">
+      <LeagueStaleNotice warning={fresh.freshness.warning} />
       <div className="animate-fade-up">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
