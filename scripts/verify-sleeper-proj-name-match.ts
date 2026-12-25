@@ -38,6 +38,13 @@ assert.equal(
   sleeperNameTeamKey("Lew Nichols", "PIT"),
 );
 
+// #192: the app says WSH, Sleeper says WAS.
+assert.equal(
+  sleeperNameTeamKey("Jayden Daniels", "WSH"),
+  sleeperNameTeamKey("Jayden Daniels", "WAS"),
+);
+assert.notEqual(sleeperNameTeamKey("Josh Allen", "BUF"), sleeperNameTeamKey("Josh Allen", "JAX"));
+
 /** App-side names/teams from issue #131 (ESPN-style, no Sleeper suffixes). */
 const ISSUE_PLAYERS: Array<{
   label: string;

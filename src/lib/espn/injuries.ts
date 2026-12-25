@@ -10,6 +10,7 @@
  * then the same normalized name+team key (byNameTeam is built but was unused).
  */
 
+import { normalizeNflAbbrev } from "@/lib/espn/pro-teams";
 import type { InjuryStatus, PlayerPosition } from "@/lib/types";
 import { normalizePlayerNameKey } from "@/lib/nflverse/weekly-roster";
 import { ESPN_TIMEOUT_MS } from "@/lib/espn/timeouts";
@@ -54,7 +55,7 @@ export function moreSeriousInjuryStatus(
 /** Name+team key for injury matching (Jr./apostrophes normalized). */
 export function injuryNameTeamKey(name: string, team: string): string {
   const n = normalizePlayerNameKey(name);
-  const t = (team ?? "").trim().toUpperCase();
+  const t = normalizeNflAbbrev(team);
   return t ? `${n}|${t}` : n;
 }
 
@@ -240,7 +241,7 @@ export function applyInjuryReport<
       // Name-only fallback when ESPN athlete id missing — require team match
       // against our roster/nflverse team to avoid cross-team collisions.
       (byName.get(normalizePlayerNameKey(p.name)) ?? []).find(
-        (r) => r.nflTeam === p.nflTeam,
+        (r) => normalizeNflAbbrev(r.nflTeam) === normalizeNflAbbrev(p.nflTeam),
       );
     if (!hit) return p;
     // Prefer harsher report status over ACTIVE placeholder; don't overwrite
