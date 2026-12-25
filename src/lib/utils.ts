@@ -27,6 +27,27 @@ export function formatProjection(n: number | null | undefined): string {
   return v == null ? "no projection yet" : v.toFixed(1);
 }
 
+/** Total of the real numbers (null when there are none) and how many are missing. */
+export function sumKnownPoints(values: (number | null | undefined)[]): {
+  total: number | null;
+  missing: number;
+} {
+  const known = values.map(knownProjection).filter((v) => v != null);
+  return {
+    total: known.length ? known.reduce((a, b) => a + b, 0) : null,
+    missing: values.length - known.length,
+  };
+}
+
+/** "12.3 proj" for advice copy, or "no projection yet" when it's missing. */
+export function projectionPhrase(
+  n: number | null | undefined,
+  unit = "proj",
+): string {
+  const v = knownProjection(n);
+  return v == null ? "no projection yet" : `${v.toFixed(1)} ${unit}`;
+}
+
 export function formatRecord(wins: number, losses: number, ties: number) {
   return ties > 0 ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`;
 }
