@@ -7,7 +7,10 @@
 import assert from "node:assert/strict";
 import { buildInsightsBundle } from "../src/lib/insights/engine";
 import { compareWhoToStart } from "../src/lib/insights/who-to-start";
+import fs from "node:fs";
+import { buildPlayerDetailInsight } from "../src/lib/insights/player-detail";
 import { needsPosition } from "../src/lib/insights/trade-value";
+import { projectionPhrase, sumKnownPoints } from "../src/lib/utils";
 import type {
   FantasyPlayer,
   FantasyTeam,
@@ -276,6 +279,41 @@ const noFakeZero = (text: string) =>
     needsPosition(team([{ ...qb, projectedPoints: 8 }]), "QB"),
     true,
   );
+}
+
+// ── Player page and trade copy: say it's missing, never "0.0" ────────────
+{
+  const unknown = player({
+    id: "rb-u",
+    espnId: 50,
+    name: "RB Unknown",
+    position: "RB",
+    projectedPoints: null,
+  });
+  const none = buildPlayerDetailInsight(league([unknown]), unknown);
+  assert.notEqual(none.lean, "SIT", "no numbers at all is not a sit call");
+  assert.ok(none.dataThin);
+  for (const t of [none.headline, ...none.reasons]) {
+    assert.doesNotMatch(t, /\b0\.0\b/);
+  }
+  const hot = {
+    ...unknown,
+    recentWeeks: [7, 6, 5].map((week) => ({ week, points: 18, opponent: "CIN" })),
+  };
+  assert.equal(
+    buildPlayerDetailInsight(league([hot]), hot).lean,
+    "START",
+    "recent form is not halved by a missing projection",
+  );
+  assert.equal(projectionPhrase(null), "no projection yet");
+  assert.equal(projectionPhrase(0), "0.0 proj");
+  assert.deepEqual(sumKnownPoints([10, null, 5]), { total: 15, missing: 1 });
+  assert.deepEqual(sumKnownPoints([null]), { total: null, missing: 1 });
+  // Advice copy must never print a coerced projection next to "proj".
+  for (const f of ["trades", "trade-analyzer", "waivers", "player-detail"]) {
+    const src = fs.readFileSync(`src/lib/insights/${f}.ts`, "utf8");
+    assert.doesNotMatch(src, /pointsOrZero\([^)]*\)\.toFixed/, f);
+  }
 }
 
 console.log("verify-missing-projection-advice: OK");

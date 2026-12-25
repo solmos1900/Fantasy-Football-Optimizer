@@ -337,6 +337,8 @@ export function PlayerDetailSheet({
   trend,
   news,
   scoringLabel = "Full PPR",
+  freshnessLabel,
+  staleWarning,
 }: {
   player: FantasyPlayer;
   league: LeagueData;
@@ -344,6 +346,8 @@ export function PlayerDetailSheet({
   trend: PlayerTrendView | null;
   news: PlayerNewsItem[];
   scoringLabel?: string;
+  freshnessLabel?: string;
+  staleWarning?: string | null;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("logs");
@@ -452,6 +456,17 @@ export function PlayerDetailSheet({
     </div>
   );
 
+  const freshnessStrip = freshnessLabel ? (
+    <div className="border-b border-emerald-950/10 px-3 py-1.5 text-[11px] sm:px-4">
+      <p className="text-emerald-950/55">{freshnessLabel}</p>
+      {staleWarning && (
+        <p role="status" className="text-orange-800">
+          {staleWarning}
+        </p>
+      )}
+    </div>
+  ) : null;
+
   const actions = (
     <div className="flex flex-wrap gap-2">
       <Link
@@ -527,6 +542,8 @@ export function PlayerDetailSheet({
             label="Started"
           />
         </div>
+
+        {freshnessStrip}
 
         <div className="flex border-b border-emerald-950/10 bg-emerald-950/[0.03] px-1">
           {(["logs", "insights"] as const).map((id) => (
@@ -634,6 +651,8 @@ export function PlayerDetailSheet({
             </button>
           </div>
         </div>
+
+        {freshnessStrip}
 
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1.65fr_1fr]">
           <div className="min-h-0 overflow-y-auto border-b border-emerald-950/10 p-4 lg:border-b-0 lg:border-r">

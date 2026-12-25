@@ -21,7 +21,7 @@ import type {
   InsightRecommendation,
   LeagueData,
 } from "@/lib/types";
-import { pointsOrZero } from "@/lib/utils";
+import { pointsOrZero, projectionPhrase } from "@/lib/utils";
 import {
   analyzeDefenseMatchup,
   matchupContextFromLeague,
@@ -258,8 +258,8 @@ export function buildRealisticTrades(
     seen.add(key);
 
     const whyYouRaw = [
-      `You send: ${c.give.map((p) => `${p.name} (${p.position}, ${pointsOrZero(p.projectedPoints).toFixed(1)} proj)`).join(" + ")}.`,
-      `You get: ${c.receive.map((p) => `${p.name} (${p.position}, ${pointsOrZero(p.projectedPoints).toFixed(1)} proj)`).join(" + ")}.`,
+      `You send: ${c.give.map((p) => `${p.name} (${p.position}, ${projectionPhrase(p.projectedPoints)})`).join(" + ")}.`,
+      `You get: ${c.receive.map((p) => `${p.name} (${p.position}, ${projectionPhrase(p.projectedPoints)})`).join(" + ")}.`,
       ...c.receive
         .filter((p) => needsPosition(you, p.position, scoring))
         .map(
@@ -284,7 +284,7 @@ export function buildRealisticTrades(
 
     const whyThemRaw = [
       `They send: ${c.receive.map((p) => `${p.name} (${p.position})`).join(" + ")}.`,
-      `They get: ${c.give.map((p) => `${p.name} (${p.position}, ${pointsOrZero(p.projectedPoints).toFixed(1)} proj)`).join(" + ")}.`,
+      `They get: ${c.give.map((p) => `${p.name} (${p.position}, ${projectionPhrase(p.projectedPoints)})`).join(" + ")}.`,
       ...c.give
         .filter((p) => needsPosition(c.them, p.position, scoring))
         .map(

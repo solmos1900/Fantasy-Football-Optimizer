@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
-import { cn, formatStatusCode, statusColor, pointsOrZero } from "@/lib/utils";
+import { cn, formatStatusCode, statusColor, knownProjection, pointsOrZero } from "@/lib/utils";
 import type {
   FantasyPlayer,
   FantasyTeam,
@@ -154,7 +154,7 @@ function PlayerPickCard({
   const out = isOut(player);
   const health = healthLabel(player);
   const def = defChip(player, league);
-  const proj = out ? 0 : pointsOrZero(player.projectedPoints);
+  const proj = out ? 0 : knownProjection(player.projectedPoints);
 
   return (
     <button
@@ -216,7 +216,7 @@ function PlayerPickCard({
               out ? "text-danger" : "text-emerald-950",
             )}
           >
-            {proj.toFixed(1)}
+            {proj == null ? "—" : proj.toFixed(1)}
           </p>
           <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-950/40">
             proj
@@ -483,7 +483,7 @@ function RosterPlayerRow({
 }: {
   position: string;
   name?: string;
-  proj?: number;
+  proj?: number | null;
   out?: boolean;
   undecided?: boolean;
   onPick?: () => void;
@@ -520,7 +520,7 @@ function RosterPlayerRow({
               out ? "text-danger" : "text-emerald-950/90",
             )}
           >
-            {out ? "0.0" : (proj ?? 0).toFixed(1)}
+            {out ? "0.0" : proj == null ? "—" : proj.toFixed(1)}
           </span>
         </>
       )}
@@ -633,7 +633,7 @@ function RosterModal({
                   key={p.id}
                   position={isFlexSlot ? "FLEX" : p.position}
                   name={display.name}
-                  proj={pointsOrZero(display.projectedPoints)}
+                  proj={knownProjection(display.projectedPoints)}
                   out={out}
                   undecided={undecided}
                   onPick={() => {
@@ -657,7 +657,7 @@ function RosterModal({
                       key={p.id}
                       position={p.position}
                       name={p.name}
-                      proj={pointsOrZero(p.projectedPoints)}
+                      proj={knownProjection(p.projectedPoints)}
                       out={out}
                     />
                   );

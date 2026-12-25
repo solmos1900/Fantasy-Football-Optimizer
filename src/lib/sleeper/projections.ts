@@ -15,6 +15,7 @@
  * Bye / missing pts_ppr → omit (UI shows —). Never invent or relabel ESPN as Sleeper.
  */
 
+import { normalizeNflAbbrev } from "@/lib/espn/pro-teams";
 import { defaultEspnSeason } from "@/lib/season";
 import { secureFetch } from "@/lib/http/secure-fetch";
 import type { ScoringFormat } from "@/lib/league/scoring";
@@ -93,7 +94,8 @@ export function sleeperNameTeamKey(
   team?: string | null,
 ): string {
   const n = normalizeSleeperPlayerName(name);
-  const t = (team ?? "").trim().toUpperCase();
+  // Sleeper says WAS, ESPN and the app say WSH: compare one spelling (#192).
+  const t = normalizeNflAbbrev(team);
   return t ? `${n}|${t}` : n;
 }
 

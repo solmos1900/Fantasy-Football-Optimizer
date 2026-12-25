@@ -42,24 +42,16 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
     null,
   );
   const [notice, setNotice] = useState<string | null>(null);
-  const [pendingTemplate, setPendingTemplate] =
-    useState<ChatTemplatePayload | null>(null);
-  const [pendingMentions, setPendingMentions] = useState<number[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        // conversationId, templatePayload and mentionEspnIds arrive in `body`
+        // from send(), so each request carries exactly what was sent (#268).
         prepareSendMessagesRequest: ({ messages, id, body }) => ({
-          body: {
-            ...body,
-            id,
-            messages,
-            conversationId,
-            templatePayload: pendingTemplate,
-            mentionEspnIds: pendingMentions,
-          },
+          body: { ...body, id, messages },
         }),
         fetch: async (input, init) => {
           const res = await fetch(input, init);
@@ -81,13 +73,14 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
           return res;
         },
       }),
-    [conversationId, pendingTemplate, pendingMentions],
+    [],
   );
 
-  const { messages, setMessages, sendMessage, status, error, clearError } =
+  // One Chat for the life of the screen: passing an `id` that changes makes
+  // useChat throw the current Chat away, taking the first question with it.
+  const { messages, setMessages, sendMessage, stop, status, error, clearError } =
     useChat({
       transport,
-      id: conversationId ?? undefined,
       onError: (err) => {
         const msg = err.message || "Something went wrong.";
         // Prefer server notice JSON if present
@@ -109,10 +102,6 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
         } else {
           setNotice(msg);
         }
-      },
-      onFinish: () => {
-        setPendingTemplate(null);
-        setPendingMentions([]);
       },
     });
 
@@ -187,7 +176,8 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
     setNotice(null);
     clearError();
     setActiveTemplate(null);
-    setPendingTemplate(null);
+    // An answer still arriving belongs to the chat being left.
+    void stop();
     setMessages([]);
     if (isGuest) {
       const id = newGuestConversationId();
@@ -216,6 +206,7 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
     setNotice(null);
     clearError();
     setActiveTemplate(null);
+    void stop();
     setConversationId(id);
     if (isGuest) {
       setMessages(loadGuestMessages(id));
@@ -291,31 +282,30 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
     return id;
   }
 
-  async function handleSend(text: string, mentionEspnIds: number[]) {
+  async function send(
+    text: string,
+    mentionEspnIds: number[],
+    templatePayload: ChatTemplatePayload | null,
+  ) {
     setNotice(null);
     clearError();
-    await ensureConversation();
-    setPendingMentions(mentionEspnIds);
-    setPendingTemplate(null);
+    const id = await ensureConversation();
     setActiveTemplate(null);
-    await sendMessage({ text });
+    await sendMessage(
+      { text },
+      { body: { conversationId: id, templatePayload, mentionEspnIds } },
+    );
   }
 
   async function handleTemplateRun(payload: ChatTemplatePayload) {
     trackClientEvent("chat_template_used", { template: payload.type });
-    setNotice(null);
-    clearError();
-    await ensureConversation();
-    setPendingTemplate(payload);
     const ids =
       payload.type === "trade"
         ? [...payload.left, ...payload.right].map((p) => p.espnId)
         : payload.type === "who-to-start"
           ? payload.players.map((p) => p.espnId)
           : [payload.player.espnId];
-    setPendingMentions(ids);
-    setActiveTemplate(null);
-    await sendMessage({ text: templateUserText(payload) });
+    await send(templateUserText(payload), ids, payload);
   }
 
   const empty = messages.length === 0 && !activeTemplate;
@@ -460,7 +450,7 @@ export function ChatHome({ isGuest, hasLeague, userName }: Props) {
             ) : null}
             <ChatComposer
               disabled={busy}
-              onSend={(text, ids) => void handleSend(text, ids)}
+              onSend={(text, ids) => void send(text, ids, null)}
             />
           </div>
         </div>

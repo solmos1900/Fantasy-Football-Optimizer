@@ -22,9 +22,3 @@ export const chatRequestSchema = z.object({
 });
 
 export type ChatRequestBody = z.infer<typeof chatRequestSchema>;
-
-export function clientIpFromHeaders(headers: Headers): string | null {
-  const fwd = headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]?.trim() || null;
-  return headers.get("x-real-ip");
-}

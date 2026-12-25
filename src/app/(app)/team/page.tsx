@@ -1,19 +1,21 @@
 import type { ReactNode } from "react";
 import { auth } from "@/lib/auth";
-import { getLeagueDataForUser, resolveUserTeam } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
+import { resolveUserTeam } from "@/lib/league/service";
 import { EmptyRosterSlot, PlayerRow } from "@/components/player-row";
+import { LeagueStaleNotice } from "@/components/league-stale-notice";
 import { EmptyLeagueConnect } from "@/components/empty-league-connect";
 import { SelectTeamPrompt } from "@/components/select-team-prompt";
 import { sortByEspnRosterOrder } from "@/lib/roster-order";
-import { pointsOrZero } from "@/lib/utils";
+import { sumKnownPoints } from "@/lib/utils";
 
 export default async function TeamPage() {
   const session = await auth();
-  const league = session?.user?.id
-    ? await getLeagueDataForUser(session.user.id)
+  const fresh = session?.user?.id
+    ? await getFreshLeagueForUser(session.user.id)
     : null;
 
-  if (!league) {
+  if (!fresh) {
     return (
       <EmptyLeagueConnect
         title="My Team"
@@ -22,6 +24,7 @@ export default async function TeamPage() {
     );
   }
 
+  const { league } = fresh;
   const team = resolveUserTeam(league);
 
   if (!team) {
@@ -34,18 +37,13 @@ export default async function TeamPage() {
   const bench = ordered.filter(
     (p) => !p.isStarter && (p.slot ?? "") !== "IR",
   );
-  const starterProj = starters.reduce(
-    (a, p) => a + pointsOrZero(p.projectedPoints),
-    0,
-  );
-  const starterAct = starters.reduce(
-    (a, p) => a + pointsOrZero(p.actualPoints),
-    0,
-  );
+  const starterProj = sumKnownPoints(starters.map((p) => p.projectedPoints));
+  const starterAct = sumKnownPoints(starters.map((p) => p.actualPoints));
   const weekLabel = `WK${league.currentWeek}`;
 
   return (
     <div className="space-y-6">
+      <LeagueStaleNotice warning={fresh.freshness.warning} />
       <div className="animate-fade-up">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -59,14 +57,21 @@ export default async function TeamPage() {
         <p className="mt-2 text-sm text-emerald-950/60">
           Starters{" "}
           <span className="type-stat text-2xl text-emerald-950">
-            {starterAct.toFixed(1)}
+            {starterAct.total?.toFixed(1) ?? "—"}
           </span>
           <span className="text-emerald-950/40"> actual </span>
           vs{" "}
           <span className="type-stat text-2xl text-orange-600">
-            {starterProj.toFixed(1)}
+            {starterProj.total?.toFixed(1) ?? "—"}
           </span>
           <span className="text-emerald-950/40"> projected</span>
+          {starterProj.missing > 0 && (
+            <span className="block text-xs text-emerald-950/50">
+              {starterProj.missing}{" "}
+              {starterProj.missing === 1 ? "starter has" : "starters have"} no
+              projection yet, so the total will change.
+            </span>
+          )}
         </p>
       </div>
 

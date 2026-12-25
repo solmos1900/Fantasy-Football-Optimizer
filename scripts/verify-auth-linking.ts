@@ -65,7 +65,58 @@ async function verifyUserExists() {
   assert.equal(calls, 3, "negative answers are not cached");
 }
 
-verifyUserExists().then(
+// #231: an address nobody proved they own must never become a link target.
+async function verifyOAuthEmailPolicy() {
+  const { githubEmailIsVerified, mayLinkGoogle, normalizeEmail } = await import(
+    "../src/lib/auth/oauth-email-policy"
+  );
+  const reply = (body: unknown, status = 200) =>
+    (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  const victim = normalizeEmail(" Victim@Example.com ");
+  assert.equal(victim, "victim@example.com");
+  const unverified = [
+    { email: "victim@example.com", primary: true, verified: false },
+    { email: "attacker@example.com", primary: false, verified: true },
+  ];
+  assert.equal(await githubEmailIsVerified("t", victim, reply(unverified)), false);
+  assert.equal(
+    await githubEmailIsVerified("t", victim, reply([{ email: "Victim@example.com", verified: true }])),
+    true,
+  );
+  // Fails closed: no token, no email, an API error, an odd body, no network.
+  assert.equal(await githubEmailIsVerified(undefined, victim, reply([])), false);
+  assert.equal(await githubEmailIsVerified("t", null, reply([])), false);
+  assert.equal(await githubEmailIsVerified("t", victim, reply(unverified, 403)), false);
+  assert.equal(await githubEmailIsVerified("t", victim, reply({ message: "x" })), false);
+  const offline = (async () => {
+    throw new Error("offline");
+  }) as typeof fetch;
+  assert.equal(await githubEmailIsVerified("t", victim, offline), false);
+
+  assert.equal(mayLinkGoogle(null), true, "new users are fine");
+  assert.equal(
+    mayLinkGoogle({ emailVerified: null, accounts: [{ provider: "github" }] }),
+    false,
+    "a GitHub-only user with an unproven email is the takeover case",
+  );
+  assert.equal(mayLinkGoogle({ emailVerified: null, accounts: [{ provider: "google" }] }), true);
+  assert.equal(mayLinkGoogle({ emailVerified: new Date(), accounts: [] }), true);
+
+  const callback = authSource.slice(
+    authSource.indexOf("async signIn({"),
+    authSource.indexOf("async jwt({"),
+  );
+  assert.match(callback, /provider === "github"[\s\S]*?githubEmailIsVerified\(/);
+  assert.match(callback, /provider === "google" && !\(await googleMayUseEmail\(/);
+  // #211: never delete a pre-registered row for an address nobody verified.
+  assert.ok(
+    callback.indexOf("clearUnverifiedCredentialsBlocker(") >
+      callback.indexOf("verified !== true"),
+    "blocker cleanup must run after the provider's verified check",
+  );
+}
+
+Promise.all([verifyUserExists(), verifyOAuthEmailPolicy()]).then(
   () => console.log("  user-exists cache: ok"),
   (err) => {
     console.error(err);
