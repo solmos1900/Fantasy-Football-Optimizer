@@ -12,7 +12,10 @@ function resolveFlow(mode: string | undefined): LoginFlow {
 
 function authErrorMessage(error: string): string {
   if (error === "OAuthAccountNotLinked") {
-    return "This email already has an account. Sign in with email/password (or Google if you used Google before). GitHub is not auto-linked for security — use the same method you signed up with.";
+    return "This email already has an account. For security we don't join accounts automatically, so sign in the same way you signed up (email and password, Google, or GitHub).";
+  }
+  if (error === "GitHubEmailUnverified") {
+    return "We couldn't confirm that your GitHub email is verified. Verify it in your GitHub email settings and try again, or sign in with Google or email and password.";
   }
   return `Sign-in error: ${error}. Try again, or use email/password or Guest.`;
 }
