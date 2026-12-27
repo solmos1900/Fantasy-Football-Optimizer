@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
-import { getLeagueDataForUser, resolveUserTeam } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
+import { resolveUserTeam } from "@/lib/league/service";
 import {
   computeTrendsFromLeague,
   enrichPlayersWithSnapshots,
@@ -24,9 +25,10 @@ export default async function TradesPage({
   }>;
 }) {
   const session = await auth();
-  const rawLeague = session?.user?.id
-    ? await getLeagueDataForUser(session.user.id)
+  const fresh = session?.user?.id
+    ? await getFreshLeagueForUser(session.user.id)
     : null;
+  const rawLeague = fresh?.league ?? null;
   const params = await searchParams;
 
   const initialTool =
@@ -35,7 +37,7 @@ export default async function TradesPage({
       : "analyzer";
 
   // ── No league: full NFL player pool (DB-first + short TTL refresh) ──
-  if (!rawLeague) {
+  if (!fresh || !rawLeague) {
     const pool = await getNoLeaguePlayerPool();
     const phantomYou: FantasyTeam = {
       id: 0,
@@ -125,16 +127,21 @@ export default async function TradesPage({
 
   // League-mode freshness from tool meta week snapshot + league sync.
   const freshness = {
-    season: league.season,
+    ...fresh.freshness,
     currentWeek: toolMeta.currentWeek,
     statsThroughWeek: toolMeta.statsThroughWeek,
-    statsUpdatedAt: league.lastSyncedAt ?? null,
-    projectionsUpdatedAt: toolMeta.sleeperEmpty ? null : new Date().toISOString(),
-    latestWeekMissing: false,
-    warning: toolMeta.sleeperEmpty
-      ? "Weekly projections unavailable — showing — where missing."
-      : null,
-    scoringLabel: scoring.label,
+    projectionsUpdatedAt: toolMeta.sleeperEmpty
+      ? null
+      : (toolMeta.projectionsFetchedAt ?? null),
+    warning:
+      [
+        fresh.freshness.warning,
+        toolMeta.sleeperEmpty
+          ? "Weekly projections unavailable — showing — where missing."
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" ") || null,
   };
 
   return (

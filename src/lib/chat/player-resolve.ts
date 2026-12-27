@@ -3,7 +3,7 @@
  */
 
 import { getNoLeaguePlayerPool } from "@/lib/players/pool-snapshot";
-import { getLeagueDataForUser } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
 import { leagueScoring } from "@/lib/league/scoring";
 import { loadToolDisplayMeta } from "@/lib/insights/tool-display";
 import { buildTradeTeammateInjuryIndex } from "@/lib/insights/build-trade-injury-index";
@@ -29,11 +29,12 @@ export type ChatDataContext = {
 export async function loadChatDataContext(options: {
   userId: string | null;
 }): Promise<ChatDataContext> {
-  const league = options.userId
-    ? await getLeagueDataForUser(options.userId)
+  const fresh = options.userId
+    ? await getFreshLeagueForUser(options.userId)
     : null;
 
-  if (league) {
+  if (fresh) {
+    const { league } = fresh;
     const poolById = new Map<number, FantasyPlayer>();
     for (const team of league.teams) {
       for (const p of team.roster) poolById.set(p.espnId, p);
@@ -59,7 +60,13 @@ export async function loadChatDataContext(options: {
     return {
       playersByEspnId: poolById,
       trends: nfl.trends,
-      freshness: nfl.freshness,
+      freshness: {
+        ...nfl.freshness,
+        warning:
+          [fresh.freshness.warning, nfl.freshness.warning]
+            .filter(Boolean)
+            .join(" ") || null,
+      },
       meta,
       teammateInjury: hydrateTeammateInjuryIndex(teammateInjury),
       league,

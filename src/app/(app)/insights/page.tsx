@@ -1,5 +1,7 @@
 import { auth } from "@/lib/auth";
-import { getLeagueDataForUser, resolveUserTeam } from "@/lib/league/service";
+import { getFreshLeagueForUser } from "@/lib/league/fresh-league";
+import { resolveUserTeam } from "@/lib/league/service";
+import { LeagueStaleNotice } from "@/components/league-stale-notice";
 import { EmptyLeagueConnect } from "@/components/empty-league-connect";
 import { SelectTeamPrompt } from "@/components/select-team-prompt";
 import { InsightsBoard } from "@/components/insights/insights-board";
@@ -11,11 +13,12 @@ import {
 
 export default async function InsightsPage() {
   const session = await auth();
-  const rawLeague = session?.user?.id
-    ? await getLeagueDataForUser(session.user.id)
+  const fresh = session?.user?.id
+    ? await getFreshLeagueForUser(session.user.id)
     : null;
+  const rawLeague = fresh?.league ?? null;
 
-  if (!rawLeague) {
+  if (!fresh || !rawLeague) {
     return (
       <EmptyLeagueConnect
         title="Insights"
@@ -46,5 +49,10 @@ export default async function InsightsPage() {
 
   const bundle = await buildRosterInsightsSignals(league, you);
 
-  return <InsightsBoard you={you} bundle={bundle} />;
+  return (
+    <div className="space-y-4">
+      <LeagueStaleNotice warning={fresh.freshness.warning} />
+      <InsightsBoard you={you} bundle={bundle} />
+    </div>
+  );
 }

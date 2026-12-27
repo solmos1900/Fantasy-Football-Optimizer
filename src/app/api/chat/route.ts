@@ -24,11 +24,8 @@ import {
 } from "@/lib/chat/rate-limit";
 import { sanitizeChatHistory } from "@/lib/chat/history";
 import { recordChatUsage } from "@/lib/chat/usage";
-import {
-  clientIpFromHeaders,
-  chatRequestSchema,
-  GUEST_CONVERSATION_ID_RE,
-} from "@/lib/chat/request";
+import { chatRequestSchema, GUEST_CONVERSATION_ID_RE } from "@/lib/chat/request";
+import { clientIpFromHeaders } from "@/lib/http/rate-limit";
 import {
   appendMessages,
   createConversation,

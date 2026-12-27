@@ -47,6 +47,8 @@ export type ToolDisplayMeta = {
    */
   scoringLabel?: string;
   sleeperEmpty: boolean;
+  /** When the projections were read from Sleeper (absent on old snapshots). */
+  projectionsFetchedAt?: string;
   maxPts: number;
 };
 
@@ -335,6 +337,7 @@ export async function loadToolDisplayMeta(options: {
     sleeperByEspnId,
     scoringLabel: FORMAT_LABEL[scoring.format],
     sleeperEmpty: sleeper.emptyFeed,
+    projectionsFetchedAt: sleeper.fetchedAt,
     maxPts: Math.round(maxPts * 10) / 10,
   };
 }

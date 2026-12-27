@@ -386,7 +386,10 @@ function buildOther(
   }
 
   const matchup = league.matchups.find(
-    (m) => m.homeTeamId === team.id || m.awayTeamId === team.id,
+    (m) =>
+      // A copy synced last week still holds last week's matchup.
+      m.week === league.currentWeek &&
+      (m.homeTeamId === team.id || m.awayTeamId === team.id),
   );
   if (matchup) {
     const iAmHome = matchup.homeTeamId === team.id;

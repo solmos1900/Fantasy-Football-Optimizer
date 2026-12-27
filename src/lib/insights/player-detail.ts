@@ -14,7 +14,7 @@ import {
   recentFormSummary,
 } from "@/lib/insights/defense-matchups";
 import { humanTrendSentence } from "@/lib/insights/trend-labels";
-import { formatStatusCode, pointsOrZero } from "@/lib/utils";
+import { formatStatusCode, knownProjection } from "@/lib/utils";
 import { isUnavailableStatus } from "@/lib/insights/availability";
 
 export type StartSitLean = "START" | "SIT" | "FLEX";
@@ -164,8 +164,9 @@ export function buildPlayerDetailInsight(
   );
   const venue = parseVenue(player.opponent);
   const defenseAbbrev = venue.abbrev ?? matchup?.opponent ?? null;
+  const projection = knownProjection(player.projectedPoints);
   const reasons: string[] = [];
-  let dataThin = false;
+  let dataThin = projection == null;
   const compsEmptyMessage =
     !matchup || matchup.samples.length === 0
       ? emptyDefenseMatchupMessage(
@@ -189,7 +190,9 @@ export function buildPlayerDetailInsight(
         status === "IR"
           ? `Roster lists them on the IR. Gridiron IQ does not invent injury details.`
           : `Roster injury status is ${status}. Gridiron IQ does not invent injury details.`,
-        `Projection is ${pointsOrZero(player.projectedPoints).toFixed(1)}; treat as unavailable until status flips.`,
+        projection == null
+          ? "No projection yet; treat as unavailable until status flips."
+          : `Projection is ${projection.toFixed(1)}; treat as unavailable until status flips.`,
       ],
       dataThin: false,
       matchupSummary:
@@ -218,7 +221,9 @@ export function buildPlayerDetailInsight(
   }
 
   reasons.push(
-    `This week's projection is ${pointsOrZero(player.projectedPoints).toFixed(1)} points (${venue.label}).`,
+    projection == null
+      ? `No projection yet for this week (${venue.label}).`
+      : `This week's projection is ${projection.toFixed(1)} points (${venue.label}).`,
   );
 
   if (trend && trend.trendLabel !== "thin" && trend.trendLabel !== "Thin") {
@@ -265,8 +270,12 @@ export function buildPlayerDetailInsight(
     `Comparing similar ${roleLabel(inferPlayerRole(player))}s against this defense from completed weeks only.`,
   );
 
-  let score = pointsOrZero(player.projectedPoints);
-  if (recentAvg != null) score = score * 0.55 + recentAvg * 0.45;
+  // A missing projection isn't 0.0: lean on recent form alone (#95).
+  const noNumbers = projection == null && recentAvg == null;
+  let score = projection ?? recentAvg ?? 0;
+  if (projection != null && recentAvg != null) {
+    score = projection * 0.55 + recentAvg * 0.45;
+  }
   if (trend) score += trend.restOfSeasonAdj * 0.5;
   if (matchup?.toughMatchup) score -= 2.5;
   if (player.injuryStatus === "QUESTIONABLE") score -= 1.5;
@@ -274,12 +283,15 @@ export function buildPlayerDetailInsight(
 
   const flexible: PlayerPosition[] = ["RB", "WR", "TE"];
   let lean: StartSitLean = "START";
-  if (player.injuryStatus === "DOUBTFUL" || score < 7) lean = "SIT";
+  if (player.injuryStatus === "DOUBTFUL") lean = "SIT";
+  else if (noNumbers) lean = "FLEX";
+  else if (score < 7) lean = "SIT";
   else if (score < 10 && flexible.includes(player.position)) lean = "FLEX";
   else if (matchup?.toughMatchup && score < 12) lean = "FLEX";
 
-  const headline =
-    lean === "START"
+  const headline = noNumbers && lean !== "SIT"
+    ? `No projection yet for ${player.name}`
+    : lean === "START"
       ? `Start ${player.name}`
       : lean === "FLEX"
         ? `Flex ${player.name}`

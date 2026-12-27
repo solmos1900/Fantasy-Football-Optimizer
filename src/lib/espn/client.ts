@@ -250,8 +250,8 @@ export function mapPlayer(
 
     return [...byWeek.values()]
       .filter((w) => w.points != null || w.projectedPoints != null)
-      .sort((a, b) => b.week - a.week)
-      .slice(0, 6);
+      // Every completed week: season averages are built from this list (#157).
+      .sort((a, b) => b.week - a.week);
   })();
 
   return {

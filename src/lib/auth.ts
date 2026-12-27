@@ -11,6 +11,12 @@ import { deleteGuestUserById } from "@/lib/cleanup/ephemeral";
 import { createSafePrismaAdapter } from "@/lib/auth/safe-adapter";
 import { clearUnverifiedCredentialsBlocker } from "@/lib/auth/email-verification";
 import {
+  githubEmailIsVerified,
+  googleMayUseEmail,
+  markGithubEmailVerified,
+  normalizeEmail,
+} from "@/lib/auth/oauth-email-policy";
+import {
   allowGuestCreation,
   allowLoginAttempt,
   requestIp,
@@ -76,9 +82,9 @@ if (googleOAuthConfigured) {
           prompt: "select_account",
         },
       },
-      // Safe only because createSafePrismaAdapter clears unverified
-      // credentials-only blockers, and email/password Users are not created
-      // until the verification code succeeds (emailVerified set).
+      // Safe only because the signIn callback refuses to link onto a user who
+      // never proved they own the address (googleMayUseEmail), and
+      // createSafePrismaAdapter clears unverified credentials-only blockers.
       allowDangerousEmailAccountLinking: true,
     }),
   );
@@ -238,6 +244,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // their own authorize paths and tracked there).
     async createUser({ user }) {
       if (!user.id) return;
+      // The signIn callback only lets provider-verified addresses this far.
+      if (user.email) {
+        try {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { emailVerified: new Date() },
+          });
+        } catch (error) {
+          console.error("[auth] could not mark OAuth email verified", error);
+        }
+      }
       let source: string | null = null;
       try {
         const { cookies } = await import("next/headers");
@@ -276,22 +293,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
 
-      const email =
-        (typeof user.email === "string" && user.email) ||
-        (profile && typeof (profile as { email?: string }).email === "string"
-          ? (profile as { email: string }).email
-          : null);
+      // Use the provider's address: for returning users `user` is our own row.
+      const email = normalizeEmail(profile?.email ?? user.email);
 
-      // Drop any leftover unverified password-only User so OAuth is not linked
-      // onto an attacker's pre-registered row (legacy rows + race safety).
-      await clearUnverifiedCredentialsBlocker(email);
-
-      // Google is linked onto existing accounts by email, so only accept an
-      // email Google says the person has verified.
       if (account.provider === "google") {
+        // Google is linked onto existing accounts by email, so only accept an
+        // email Google says the person has verified.
         const verified = (profile as { email_verified?: boolean } | undefined)
           ?.email_verified;
         if (verified !== true) return false;
+      } else if (account.provider === "github") {
+        // GitHub can return an address its user never verified (#231).
+        if (!(await githubEmailIsVerified(account.access_token, email))) {
+          return "/login?error=GitHubEmailUnverified";
+        }
+        await markGithubEmailVerified(account.providerAccountId, email!);
+      }
+
+      // Drop any leftover unverified password-only User so OAuth is not linked
+      // onto an attacker's pre-registered row (legacy rows + race safety).
+      // Runs only once the provider has vouched for the address.
+      await clearUnverifiedCredentialsBlocker(email);
+
+      if (account.provider === "google" && !(await googleMayUseEmail(email))) {
+        return "/login?error=OAuthAccountNotLinked";
       }
 
       return true;

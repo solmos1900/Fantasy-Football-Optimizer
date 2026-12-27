@@ -13,6 +13,8 @@ import {
   deriveTrendFromWeeks,
   weekRowsForPlayer,
 } from "../src/lib/insights/trends";
+import { averageRecentPoints } from "../src/lib/insights/defense-matchups";
+import { seasonPointsPerGame } from "../src/lib/insights/trade-value";
 import type { FantasyPlayer } from "../src/lib/types";
 
 // --- finiteEspnAppliedTotal ---
@@ -214,5 +216,24 @@ assert.ok(
   (poisoned.avgActual ?? 99) < 4,
   "illustrates why fake zeros tank averages",
 );
+
+// #157: the season average needs every completed week, not the last six.
+{
+  const scores = [30, 28, 26, 24, 6, 5, 4, 3, 2, 1];
+  const p = mapPlayer(
+    baseEntry(
+      scores.map((appliedTotal, i) => ({
+        scoringPeriodId: i + 1,
+        statSourceId: 0,
+        statSplitTypeId: 1,
+        appliedTotal,
+      })),
+    ),
+    11,
+  );
+  assert.equal(p.recentWeeks?.length, 10);
+  assert.ok(Math.abs((seasonPointsPerGame(p) ?? 0) - 12.9) < 1e-9);
+  assert.equal(averageRecentPoints(p.recentWeeks), 2, "recent form stays recent");
+}
 
 console.log("verify-espn-null-stats: ok");

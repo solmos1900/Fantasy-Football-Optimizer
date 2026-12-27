@@ -18,7 +18,25 @@ import {
   userBucketKey,
 } from "../src/lib/chat/rate-limit";
 import { CHAT_GUEST_IP_DAILY_LIMIT } from "../src/lib/chat/config";
+import { clientIpFromHeaders } from "../src/lib/http/rate-limit";
 import { sanitizeChatHistory } from "../src/lib/chat/history";
+
+// #263: per-IP limits must not trust an address the client typed in.
+const ip = (h: Record<string, string>, onVercel: boolean) =>
+  clientIpFromHeaders(new Headers(h), onVercel);
+for (const fake of ["1.1.1.1", "2.2.2.2"]) {
+  assert.equal(ip({ "x-forwarded-for": `${fake}, 9.9.9.9` }, false), "9.9.9.9");
+  assert.equal(
+    ip({ "x-forwarded-for": fake, "x-vercel-forwarded-for": "9.9.9.9" }, true),
+    "9.9.9.9",
+  );
+  assert.equal(
+    ip({ "x-vercel-forwarded-for": fake, "x-forwarded-for": "9.9.9.9" }, false),
+    "9.9.9.9",
+    "off Vercel that header is just client text",
+  );
+}
+assert.equal(ip({}, true), "unknown");
 
 assert.ok(CHAT_GUEST_DAILY_LIMIT >= 10 && CHAT_GUEST_DAILY_LIMIT <= 40);
 assert.ok(CHAT_USER_DAILY_LIMIT > CHAT_GUEST_DAILY_LIMIT);

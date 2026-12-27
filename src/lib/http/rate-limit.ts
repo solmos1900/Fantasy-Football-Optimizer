@@ -84,11 +84,31 @@ export async function rateLimit(
   }
 }
 
-/** Client IP from common proxy headers (Vercel / reverse proxy). */
+/**
+ * Client IP from a value the visitor can't forge (#263).
+ *
+ * On Vercel the platform sets `x-vercel-forwarded-for` and overwrites
+ * `x-forwarded-for`, dropping whatever the client sent
+ * (https://vercel.com/docs/headers/request-headers). Anywhere else only the
+ * last `x-forwarded-for` hop was added by our own proxy; earlier ones are
+ * client-supplied text. Requests with no address share one "unknown" bucket.
+ */
+export function clientIpFromHeaders(
+  headers: Pick<Headers, "get">,
+  onVercel = Boolean(process.env.VERCEL),
+): string {
+  const lastHop = (name: string) =>
+    headers.get(name)?.split(",").at(-1)?.trim() || undefined;
+  return (
+    (onVercel ? lastHop("x-vercel-forwarded-for") : undefined) ??
+    lastHop("x-forwarded-for") ??
+    lastHop("x-real-ip") ??
+    "unknown"
+  );
+}
+
 export function clientIpFromRequest(request: Pick<Request, "headers">): string {
-  const xf = request.headers.get("x-forwarded-for");
-  if (xf) return xf.split(",")[0]!.trim() || "unknown";
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  return clientIpFromHeaders(request.headers);
 }
 
 /**

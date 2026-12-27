@@ -22,7 +22,7 @@ import type {
   PlayerNewsItem,
   PlayerPosition,
 } from "@/lib/types";
-import { formatStatusCode, injuryIsPhrase, pointsOrZero } from "@/lib/utils";
+import { formatStatusCode, injuryIsPhrase, pointsOrZero, projectionPhrase } from "@/lib/utils";
 import { isNonStartStatus } from "@/lib/insights/availability";
 
 /** Curated starter → backup names (lowercase). Prefer these over raw depth inference. */
@@ -239,9 +239,9 @@ export function buildWaiverShark(
           `Claim ${add.name} while ${hurt.name} ${injuryIsPhrase(hurt.injuryStatus)} — ${add.name} is the ${role} and available in your league.`,
           `${hurt.name} (${hurt.nflTeam} ${hurt.position}) is unavailable — ${source}. We never invent injury news.`,
           note,
-          `${add.name} is on waivers (${add.percentOwned.toFixed(0)}% owned league-wide, ${pointsOrZero(add.projectedPoints).toFixed(1)} projected).`,
+          `${add.name} is on waivers (${add.percentOwned.toFixed(0)}% owned league-wide, ${projectionPhrase(add.projectedPoints, "projected")}).`,
           drop
-            ? `If your roster is full, consider dropping ${drop.name} (${drop.position}, ${pointsOrZero(drop.projectedPoints).toFixed(1)} projected${
+            ? `If your roster is full, consider dropping ${drop.name} (${drop.position}, ${projectionPhrase(drop.projectedPoints, "projected")}${
                 drop.injuryStatus !== "ACTIVE"
                   ? `, ${
                       formatStatusCode(drop.injuryStatus) === "IR"

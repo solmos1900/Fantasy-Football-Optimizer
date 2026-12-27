@@ -21,6 +21,7 @@ import {
   moreSeriousInjuryStatus,
   type EspnInjuryRow,
 } from "../src/lib/espn/injuries";
+import { sleeperNameTeamKey } from "../src/lib/sleeper/projections";
 import type { FantasyPlayer, InjuryStatus } from "../src/lib/types";
 
 assert.equal(mapStatus("PUP"), "PUP");
@@ -290,6 +291,15 @@ const injuriesSrc = fs.readFileSync(
   "utf8",
 );
 assert.match(injuriesSrc, /injuryNameTeamKey/);
+// #192: WSH (app) and WAS (Sleeper) are the same team.
+assert.equal(
+  injuryNameTeamKey("Jayden Daniels", "WSH"),
+  injuryNameTeamKey("Jayden Daniels", "WAS"),
+);
+assert.equal(
+  sleeperNameTeamKey("Jayden Daniels", "WSH"),
+  sleeperNameTeamKey("Jayden Daniels", "WAS"),
+);
 assert.match(injuriesSrc, /normalizePlayerNameKey/);
 assert.match(injuriesSrc, /case \"PUP\"/);
 
