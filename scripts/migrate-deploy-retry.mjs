@@ -4,6 +4,10 @@
  * Preview failure on soft-cream commit reported errorCode P1002 — Prisma’s
  * “database reached but timed out” (Neon cold start / pooler advisory-lock
  * races). Soft-cream itself is CSS-only; local `next build` stayed green.
+ *
+ * Vercel preview and development builds skip this step, so an unmerged
+ * migration can't change a database from them (#184). Production builds, and
+ * builds outside Vercel (no VERCEL_ENV), still migrate.
  */
 import { spawnSync } from "node:child_process";
 
@@ -23,6 +27,12 @@ function runMigrate() {
     env: process.env,
     shell: process.platform === "win32",
   });
+}
+
+const vercelEnv = process.env.VERCEL_ENV;
+if (vercelEnv && vercelEnv !== "production") {
+  console.log(`[migrate] skipped: ${vercelEnv} build`);
+  process.exit(0);
 }
 
 for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

@@ -136,7 +136,7 @@ Private ESPN leagues need `SWID` + `espn_s2` cookies from fantasy.espn.com while
 
 ### Vercel
 
-Production needs `AUTH_SECRET`, `DATABASE_URL` (pooled Neon URL preferred), and usually `AUTH_URL` + `AUTH_TRUST_HOST=true`. Set `ESPN_COOKIE_ENCRYPTION_KEY` before connecting private ESPN leagues. Set `CRON_SECRET` so the daily guest/session cleanup cron can run (`vercel.json` → `/api/cron/cleanup`). Build runs `prisma generate && prisma migrate deploy && next build`.
+Production needs `AUTH_SECRET`, `DATABASE_URL` (pooled Neon URL preferred), and usually `AUTH_URL` + `AUTH_TRUST_HOST=true`. Set `ESPN_COOKIE_ENCRYPTION_KEY` before connecting private ESPN leagues. Set `CRON_SECRET` so the daily guest/session cleanup cron can run (`vercel.json` → `/api/cron/cleanup`). Build runs `prisma generate && prisma migrate deploy && next build`, but Vercel preview and development builds skip the migrate step. Give Preview its own database (not production), and run `npx prisma migrate deploy` against it when a branch adds a migration. Keep “Automatically expose System Environment Variables” on, so the build can tell previews from production.
 
 **If “Sync league” leaves Last sync stuck:** private-league sync decrypts stored SWID / espn_s2. Without a valid `ESPN_COOKIE_ENCRYPTION_KEY` in **Vercel → Project → Settings → Environment Variables** (Production), sync fails closed and the header stays on the last successful write. Fix:
 
