@@ -24,7 +24,7 @@ number, label or advice**; it holds the owner's hard rules.
 - **Guests never see another person's league.** ESPN cookies are encrypted and must never reach the browser or logs.
 - **Accounts join only on a verified email** (`src/lib/auth/oauth-email-policy.ts`).
 - Trade grades and advice are rule-based TypeScript. In chat, numbers come from the tools, never the model.
-- Database changes need a new folder in `prisma/migrations/`. Never edit an old one. The build runs migrations.
+- Database changes need a new folder in `prisma/migrations/`. Never edit an old one. Only production and local builds run migrations.
 
 The Home screen is a tools page. The AI chat (`src/components/chat/chat-home.tsx`) is built but not on any
 live screen, though the README says otherwise.
